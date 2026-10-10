@@ -22,8 +22,9 @@ AppleWatchChallengeRadar 持续监控 Apple MobileAsset 中的 Apple Watch 限�
 
 - 将 Current 与 Legacy 两套 MobileAsset 数据源隔离处理；单一源失败不会影响另一源或已保存的数据。
 - 以统一的 Canonical Challenge Model 管理挑战标识、日期、地区范围、完成条件与触发器。
-- 按“人工 Override → Current → Legacy → 推导”进行字段级合并，并记录可追溯的冲突。
-- 将 Predicate 规则转换为可读中文条件，例如 <code>workout.duration &gt;= 1170</code> 会显示为“完成至少 20 分钟任意锻炼”。
+- 合并时优先使用 Current 字段，再由 Legacy 补充缺失值，同时记录冲突。
+- 将训练时长和距离、当天累计值、圆环目标、连续达标天数及完整的 AND/OR 条件转换为中文；未识别的分支保留原始规则。
+- 补充经核对的挑战名称、贴纸收录数量和参与说明，日历同时显示挑战在健身 App 中的可见日期。
 - 生成 <code>all</code>、<code>history</code>、<code>upcoming</code>、<code>global</code>、<code>cn</code> 与 <code>us</code> 六个稳定的 ICS Feed。
 - 使用原子写入、长期稳定 UID 与递增 SEQUENCE，避免日历客户端重复事件或错误覆盖。
 - 通过唯一 <code>event_key</code> 防止重复通知；首次 Bootstrap 只建立基线，不推送历史挑战。
@@ -42,24 +43,24 @@ Current Source 用于获取较新的挑战定义；Legacy Source 用于保留较
 
 ## 设计原则
 
-- **双源独立 Adapter。** Current 与 Legacy 分别拥有 Adapter 和 Schema；源特定逻辑不泄漏到日历、存储和通知模块。
-- **先统一身份，再生成输出。** 两个源均归一化为稳定的 <code>canonical_id</code>；identifier alias 只能由显式配置提供，不能按标题模糊匹配。
-- **可追溯的合并策略。** 字段优先级为人工 Override → Current → Legacy → 程序推导；冲突会保留记录，而不是静默覆盖。
-- **两级 Diff。** 先分别识别 source asset 的变更，再识别 canonical challenge 的业务变更；只有后者才会触发 ICS 和通知。
-- **失败不等于删除。** 只有某源当轮抓取并解析成功，才允许判断该源记录被移除；网络或解析失败会保留既有数据。
-- **保留不确定性。** 未知 Predicate、运动类型和地区范围保留为 raw 或 <code>unknown</code>；地区未知绝不误判为全球。
-- **日历一致性。** ICS 采用临时文件、校验、<code>fsync</code> 与原子替换；UID 长期稳定，业务变更才递增 SEQUENCE。
-- **发现与提醒分离。** Notification 用于发现或变更，ICS VALARM 用于临近挑战的日历提醒；Bootstrap 只建基线，不发送历史通知。
+- Current 与 Legacy 使用独立的 Adapter 和 Schema，源特定逻辑不进入日历、存储和通知模块。
+- 两个源使用稳定的 <code>canonical_id</code>。别名必须显式配置，名称不参与记录合并。
+- Current 字段优先于 Legacy 字段，冲突写入日志。可读条件和解析状态始终对应所选的原始规则。
+- 先检测各源资源变化，再比较规范化记录。修改本地名称、解析结果或补充资料会刷新日历，不发送挑战变更通知。
+- 只有当轮成功抓取并解析的数据源，才能判定记录被移除。请求失败时保留既有数据。
+- 未知条件、运动类型和地区保留原值或明确标记为未知；缺少地区数据不代表全球开放。
+- ICS 采用临时文件、校验、<code>fsync</code> 与原子替换。UID 保持稳定，业务变更才递增 SEQUENCE。
+- 通知报告挑战的发现和变更，日历闹钟提供临近提醒。首次 Bootstrap 建立基线，不发送历史通知。
 
 ## 规划与研究参考资料
 
-上方两个 MESU Catalog 是唯一的运行时数据输入。以下链接保留自项目规划、逆向分析与历史交叉核对：它们不是运行依赖；第三方资料不代表 Apple 的认可、隶属或官方承诺。
+上方两个 MESU Catalog 是运行时网络输入。补充资料保存为本地快照，并标注核对日期。快照范围、换算规则及公开说明与原始定义的差异见[挑战资料与解析说明](docs/CHALLENGE_REFERENCE_ZH.md)。
 
 | 类别 | 规划阶段保留的参考资料 |
 | :--- | :--- |
-| Apple 平台与 Asset 研究 | [The Apple Wiki — Asset Types](https://theapplewiki.com/wiki/List_of_asset_types)、[The Apple Wiki — MobileAssets](https://theapplewiki.com/wiki/MobileAssets)、[NewOSXBook — activityawardsd entitlements](https://newosxbook.com/ent.php?exec=activityawardsd)、[Apple Developer — HKWorkoutActivityType](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype)、[Apple Support — 活动圆环目标](https://support.apple.com/guide/watch/adjust-your-activity-ring-goals-apd29b30023c/watchos) |
-| 官方挑战公告 | [Apple Newsroom — Get active with Apple Watch（2025）](https://www.apple.com/newsroom/2025/04/get-active-with-apple-watch/)、[Apple Newsroom — New Year（2026）](https://www.apple.com/newsroom/2026/01/stay-active-in-the-new-year-with-apple-watch/) |
-| 挑战历史交叉核对 | [9to5Mac — Yoga Day 2026](https://9to5mac.com/2026/06/16/this-sundays-apple-watch-activity-challenge-celebrates-international-day-of-yoga/)、[9to5Mac — National Fitness Day 2026](https://9to5mac.com/2026/08/04/apple-watch-national-fitness-day-challenge-returns-this-weekend/)、[MacRumors Activity Challenge guide](https://www.macrumors.com/guide/activity-challenge/)、[Kyle Seth Gray 的特殊成就归档](https://kylesethgray.com/a-list-of-apple-watch-special-achievements/)、[Peter Wunder 成就归档](https://projects.peterwunder.de/achievements/) |
+| Apple 平台与 Asset 研究 | [The Apple Wiki：Asset Types](https://theapplewiki.com/wiki/List_of_asset_types)、[The Apple Wiki：MobileAssets](https://theapplewiki.com/wiki/MobileAssets)、[NewOSXBook：activityawardsd entitlements](https://newosxbook.com/ent.php?exec=activityawardsd)、[Apple Developer：HKWorkoutActivityType](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype)、[Apple Support：活动圆环目标](https://support.apple.com/guide/watch/adjust-your-activity-ring-goals-apd29b30023c/watchos) |
+| 官方挑战公告 | [Apple Newsroom：Get active with Apple Watch（2025）](https://www.apple.com/newsroom/2025/04/get-active-with-apple-watch/)、[Apple Newsroom：New Year（2026）](https://www.apple.com/newsroom/2026/01/stay-active-in-the-new-year-with-apple-watch/) |
+| 挑战历史交叉核对 | [9to5Mac：Yoga Day 2026](https://9to5mac.com/2026/06/16/this-sundays-apple-watch-activity-challenge-celebrates-international-day-of-yoga/)、[9to5Mac：National Fitness Day 2026](https://9to5mac.com/2026/08/04/apple-watch-national-fitness-day-challenge-returns-this-weekend/)、[MacRumors Activity Challenge guide](https://www.macrumors.com/guide/activity-challenge/)、[Kyle Seth Gray 的特殊成就归档](https://kylesethgray.com/a-list-of-apple-watch-special-achievements/)、[Peter Wunder 成就归档](https://projects.peterwunder.de/achievements/) |
 
 ## 技术栈
 
@@ -108,7 +109,7 @@ python -m pip install -e ".[dev]"
 | :--- | :--- |
 | <code>challenge-radar bootstrap</code> | 首次全量导入；仅记录通知去重键，不推送历史事件 |
 | <code>challenge-radar update</code> | 拉取、解析、合并、持久化、通知并生成 ICS |
-| <code>challenge-radar generate</code> | 仅从 SQLite 重新生成 ICS，不访问网络 |
+| <code>challenge-radar generate</code> | 重新应用名称和条件解析，再从 SQLite 生成 ICS，不访问网络 |
 | <code>challenge-radar status</code> | 输出数据源健康状态与挑战统计 |
 | <code>challenge-radar inspect-sources</code> | 输出两个数据源的 catalog 发现结果 |
 
@@ -145,7 +146,8 @@ Apple MobileAsset MESU
 | 文件 | 用途 |
 | :--- | :--- |
 | <code>config/config.yaml</code> | 数据源、路径、Feed 与通知开关 |
-| <code>config/challenge-names.yaml</code> | 挑战标识到中文名称的最长前缀映射 |
+| <code>config/challenge-names.yaml</code> | 中英文名称，按完整标识或下划线边界进行最长前缀匹配 |
+| <code>config/challenge-references.yaml</code> | 可选补充资料：按已核实标识关联贴纸收录数量、核对日期和与原始规则绑定的说明 |
 | <code>config/challenge-aliases.yaml</code> | Legacy identifier 到 Canonical identifier 的映射 |
 | <code>config/workout-types.yaml</code> | 运动类型编号到中文名称的映射 |
 
@@ -184,10 +186,16 @@ pyproject.toml             Python 包与开发依赖定义
 | :--- | :--- |
 | [DEPLOYMENT.md](./docs/DEPLOYMENT.md) | English installation, systemd, Caddy, operations, upgrades, and troubleshooting |
 | [DEPLOYMENT_ZH.md](./docs/DEPLOYMENT_ZH.md) | Debian/Ubuntu 安装、systemd、Caddy、运维、升级与故障排查 |
+| [CHALLENGE_REFERENCE.md](./docs/CHALLENGE_REFERENCE.md) | Challenge coverage, rule interpretation, reference data, and known source differences |
+| [CHALLENGE_REFERENCE_ZH.md](./docs/CHALLENGE_REFERENCE_ZH.md) | 挑战名称、条件解析、补充资料与已知来源差异 |
 
 ## 许可证
 
 本项目使用 [GNU Affero General Public License v3.0](./LICENSE)。通过网络向用户提供修改后的版本时，应遵守 AGPL-3.0 对应源代码提供义务。
+
+## 版权与独立声明
+
+Apple Watch 健身挑战的奖章模型、纹理与贴纸版权归 Apple Inc. 所有。AppleWatchChallengeRadar 为独立项目，未经 Apple Inc. 授权、赞助或认可。
 
 ## AI 辅助开发
 

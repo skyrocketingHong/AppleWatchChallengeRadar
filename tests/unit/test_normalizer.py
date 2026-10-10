@@ -32,7 +32,7 @@ def test_cn_scope_and_title():
     assert challenge.year == 2026
     assert challenge.availability_start == "2026-08-08"
     assert challenge.alert_dates == ["2026-08-07"]
-    assert challenge.predicate_human == "完成至少20分钟任意锻炼"
+    assert challenge.predicate_human == "完成一次至少20分钟的任意体能训练"
     assert challenge.predicate_parsed is True
     assert challenge.trigger_mask == 2
     assert challenge.badge_shape == "circle"
@@ -85,3 +85,16 @@ def test_new_year_uses_availability():
     assert challenge.availability_end == "2026-01-31"
     assert challenge.visibility_start == "2025-12-28"
     assert challenge.year == 2026
+
+
+def test_title_prefix_requires_identifier_boundary():
+    challenge = _normalize(make_definition("EARTH_DAY_2026", identifier="EARTH_DAYLIGHT_2026"))
+    assert challenge.title_zh is None
+
+
+def test_exact_title_override_wins_over_family():
+    config = make_config({"names": {"EARTH_DAY_2026": {"zh": "特定年份名称"}}})
+    normalizer = Normalizer(config)
+    challenge = _normalize(make_definition("EARTH_DAY_2026"))
+    normalizer.refresh_presentation(challenge)
+    assert challenge.title_zh == "特定年份名称"

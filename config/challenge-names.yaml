@@ -1,16 +1,17 @@
-# Apple Challenge Identifier 前缀 → 展示名称
-# 未知 Identifier 直接显示 Canonical ID，不影响 ICS 生成。
+# Apple 挑战标识到展示名称的映射；按完整标识或下划线边界匹配。
+# 名称与公开挑战资料核对于 2026-10-10。
+# 未知标识保留 Canonical ID，不影响日历生成。
 names:
   NEW_YEAR:
-    zh: 新年圆环挑战
-    en: Ring in the New Year
+    zh: 迎新年完美圆环挑战
+    en: Ring in the New Year Challenge
 
   HEART_MONTH:
     zh: 心脏月挑战
     en: Heart Month Challenge
 
   EARTH_DAY:
-    zh: 地球日挑战
+    zh: 世界地球日挑战
     en: Earth Day Challenge
 
   DANCE_DAY:
@@ -40,3 +41,43 @@ names:
   MEDITATION_DAY:
     zh: 世界冥想日挑战
     en: World Meditation Day Challenge
+
+  MINDFUL_MONTH:
+    zh: 世界心理健康日挑战
+    en: World Mental Health Day Challenge
+
+  CLOSE_YOUR_RINGS_DAY:
+    zh: 全球合上圆环日
+    en: Global Close Your Rings Day
+
+  WOMENS_DAY:
+    zh: 国际妇女节挑战
+    en: International Women's Day Challenge
+
+  UNITY_MONTH:
+    zh: 团结挑战
+    en: Unity Challenge
+
+  LUNAR_NEW_YEAR:
+    zh: 春节挑战
+    en: Lunar New Year Challenge
+
+  JAPAN_HEALTH_DAY:
+    zh: 日本体育节挑战
+    en: Health and Sports Day Challenge
+
+  RUSSIA_FITNESS_DAY:
+    zh: 体育文化日挑战
+    en: Physical Culture Day Challenge
+
+  ENVIRONMENT_DAY:
+    zh: 世界环境日挑战
+    en: World Environment Day Challenge
+
+  MOTHERS_DAY_US:
+    zh: 母亲节挑战
+    en: Mother's Day Challenge
+
+  TURKEY_TROT:
+    zh: 感恩节挑战
+    en: Thanksgiving Day Challenge

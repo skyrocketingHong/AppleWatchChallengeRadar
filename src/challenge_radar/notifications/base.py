@@ -6,6 +6,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..predicate.formatter import UNKNOWN_HUMAN
+
 NEW_CHALLENGE = "NEW_CHALLENGE"
 UPDATED_CHALLENGE = "UPDATED_CHALLENGE"
 REMOVED_FUTURE_CHALLENGE = "REMOVED_FUTURE_CHALLENGE"
@@ -49,27 +51,26 @@ class NotificationEvent:
         return "Apple Watch Challenge Radar 通知"
 
     def _new_text(self) -> str:
-        lines = ["Apple Watch 新挑战已发现", ""]
+        lines = ["发现 Apple Watch 新挑战", ""]
         lines.append(self.title or self.canonical_id)
         lines.append(self.canonical_id)
         if self.scope:
             lines.extend(["", f"范围：{self.scope}"])
         if self.availability:
             lines.append(f"日期：{self.availability}")
-        if self.predicate_human:
-            lines.append(f"条件：{self.predicate_human}")
+        lines.append(f"完成条件：{self.predicate_human or UNKNOWN_HUMAN}")
         if self.first_seen:
             lines.extend(["", f"首次发现：{self.first_seen}"])
-        lines.extend(["", f"来源：{self.source_label()}", "", "ICS 已自动更新。"])
+        lines.extend(["", f"定义来源：{self.source_label()}"])
         return "\n".join(lines)
 
     def _updated_text(self) -> str:
-        lines = ["Apple Watch 挑战规则已更新", "", self.canonical_id]
+        lines = ["Apple Watch 挑战信息已更新", "", self.canonical_id]
         if self.title:
             lines.append(self.title)
         if self.changes:
             lines.extend(["", "变化：", "\n".join(f"· {c}" for c in self.changes)])
-        lines.extend(["", "数据来源：Apple MobileAsset", "", "ICS 已同步更新。"])
+        lines.extend(["", "定义来源：Apple MobileAsset"])
         return "\n".join(lines)
 
     def _removed_text(self) -> str:

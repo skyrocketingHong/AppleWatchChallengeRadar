@@ -22,6 +22,7 @@ CONFIG_FILES = {
     "names": "challenge-names.yaml",
     "aliases": "challenge-aliases.yaml",
     "workout_types": "workout-types.yaml",
+    "references": "challenge-references.yaml",
 }
 
 # Optional environment variable overrides for notification secrets.
@@ -95,6 +96,8 @@ class Config:
         for key, fname in CONFIG_FILES.items():
             path = self.config_dir / fname
             if not path.is_file():
+                if key == "references":
+                    continue
                 raise ConfigError(f"missing config file: {path}")
             with path.open("r", encoding="utf-8") as fh:
                 loaded = yaml.safe_load(fh) or {}
@@ -154,6 +157,14 @@ class Config:
     @property
     def workout_types(self) -> dict[str, Any]:
         return self._get("types", {})
+
+    @property
+    def references(self) -> dict[str, Any]:
+        return self._get("references", {})
+
+    @property
+    def reference_source(self) -> dict[str, Any]:
+        return self._get("reference_source", {})
 
     def source_config(self, name: str) -> dict[str, Any]:
         return self._get(f"sources.{name}", {})

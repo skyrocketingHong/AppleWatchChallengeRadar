@@ -1,6 +1,11 @@
 # Apple workout type 数字 ID → 名称映射
 # Predicate Parser 不得硬编码类型，统一从此配置读取。
+# ID 核对：Apple HealthKit HKWorkoutActivityType.h。
 types:
+  13:
+    key: cycling
+    zh: 骑行
+
   14:
     key: dance
     zh: 舞蹈
@@ -9,6 +14,18 @@ types:
     key: running
     zh: 跑步
 
+  24:
+    key: hiking
+    zh: 徒步
+
+  46:
+    key: swimming
+    zh: 游泳
+
+  52:
+    key: walking
+    zh: 步行
+
   57:
     key: yoga
     zh: 瑜伽
@@ -16,6 +33,10 @@ types:
   71:
     key: wheelchairRunPace
     zh: 轮椅跑步
+
+  70:
+    key: wheelchairWalkPace
+    zh: 轮椅步行
 
   77:
     key: cardioDance

@@ -2,7 +2,7 @@
 
 Rules:
 - Missing fields stay NULL / unknown; never guessed (e.g. no country codes is
-  NOT global — it is unknown).
+  NOT global; it is unknown).
 - Empty availableCountryCodes means global; a missing key means unknown.
 - Titles come from config/challenge-names.yaml by longest identifier prefix;
   unknown identifiers keep the canonical id as-is.
@@ -36,6 +36,16 @@ class Normalizer:
 
     def canonical_id(self, raw: RawChallenge) -> str:
         return self.aliases.resolve(raw.identifier)
+
+    def refresh_presentation(self, challenge: CanonicalChallenge) -> None:
+        """Reapply local names and parsing to a stored record without fetching."""
+        challenge.title_zh, challenge.title_en = self._resolve_title(challenge.canonical_id)
+        if challenge.predicate_raw:
+            challenge.predicate_human, challenge.predicate_parsed = humanize_raw(
+                challenge.predicate_raw, self.registry
+            )
+        else:
+            challenge.predicate_human, challenge.predicate_parsed = None, False
 
     def normalize(self, raw: RawChallenge) -> CanonicalChallenge:
         extracted = extract_definition(raw.definition)
@@ -112,7 +122,10 @@ class Normalizer:
     def _resolve_title(self, canonical_id: str) -> tuple[str | None, str | None]:
         best_key: str | None = None
         for key in self.names:
-            if canonical_id.startswith(key) and (best_key is None or len(key) > len(best_key)):
+            if (
+                (canonical_id == key or canonical_id.startswith(key + "_"))
+                and (best_key is None or len(key) > len(best_key))
+            ):
                 best_key = key
         if best_key is None:
             return None, None

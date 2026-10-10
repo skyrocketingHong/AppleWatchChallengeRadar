@@ -119,7 +119,8 @@ def test_validator_rejects_garbage():
         validate_ics(b"NOT A CALENDAR", expected_events=1)
 
 
-def test_history_feed_excludes_future(tmp_path):
+def test_history_feed_excludes_future(tmp_path, monkeypatch):
+    monkeypatch.setattr("challenge_radar.calendar.feeds.today_utc", lambda: "2026-01-01")
     config = make_config()
     gen = CalendarGenerator(config, output_dir=tmp_path)
     gen.generate_all([_challenge()])
@@ -133,3 +134,37 @@ def test_global_feed_excludes_cn_only(tmp_path):
     gen.generate_all([_challenge()])
     global_ics = (tmp_path / "global.ics").read_bytes()
     assert b"CHINA_FITNESS_DAY_2026" not in global_ics
+
+
+def test_calendar_shows_visibility_reference_details_and_disclaimer():
+    config = make_config({
+        "reference_source": {"checked_on": "2026-10-10"},
+        "references": {"CHINA_FITNESS_DAY_2026": {
+            "listed_stickers": 4,
+        }},
+    })
+    challenge = _challenge()
+    challenge.visibility_start = "2026-08-06"
+    challenge.visibility_end = "2026-08-08"
+    event = build_event(challenge, config)
+    description = str(event["description"])
+    assert "健身 App 显示日期：2026-08-06 至 2026-08-08" in description
+    assert "仅限中国（CN）" in description
+    assert "参考资料收录4款贴纸" in description
+    assert "资料核对日期：2026-10-10" in description
+    assert "URL" not in event
+    assert "奖章模型、纹理与贴纸版权归 Apple Inc. 所有" in description
+    assert "AppleWatchChallengeRadar 为独立项目，未经 Apple Inc. 授权、赞助或认可" in description
+    unknown = build_event(_challenge(canonical_id="CHINA_FITNESS_DAY_2099"), config)
+    assert "URL" not in unknown
+
+
+def test_reference_note_is_bound_to_observed_predicate():
+    config = make_config({"references": {"CHINA_FITNESS_DAY_2026": {
+        "note": "参考页面补充说明",
+        "note_predicate": "workout.duration >= 1170",
+    }}})
+    assert "参考页面补充说明" in str(build_event(_challenge(), config)["description"])
+    assert "参考页面补充说明" not in str(build_event(
+        _challenge(predicate_raw="workout.duration >= 1770"), config
+    )["description"])

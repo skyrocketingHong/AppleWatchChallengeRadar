@@ -14,7 +14,10 @@ import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import pytest
+
 from challenge_radar.runner import Pipeline
+from challenge_radar.normalize.normalizer import Normalizer
 
 from ..conftest import FakeCurrentAdapter, make_config
 from ..fixtures.definitions import ALL_2026_FIXTURES, make_definition
@@ -150,6 +153,109 @@ def test_second_update_is_noop(state_dir, output_dir):
         assert all(r["active_in_catalog"] == 1 for r in assets)
         # No re-downloads on an unchanged catalog.
         assert adapter.download_calls == calls_after_bootstrap
+    finally:
+        pipeline.close()
+
+
+def test_update_refreshes_stored_copy_without_downloads_or_notifications(state_dir, output_dir):
+    pipeline, adapter = _pipeline(_config(), state_dir, output_dir)
+    try:
+        pipeline.bootstrap()
+        with pipeline.db.transaction() as conn:
+            conn.execute(
+                "UPDATE challenges SET title_zh = NULL, predicate_human = NULL, "
+                "predicate_parsed = 0, sequence = 3 WHERE canonical_id = ?",
+                ("CHINA_FITNESS_DAY_2026",),
+            )
+        download_count = len(adapter.download_calls)
+        notification_count = pipeline.db.query("SELECT COUNT(*) AS n FROM notifications")[0]["n"]
+        report = pipeline.update()
+        row = pipeline.db.query_one(
+            "SELECT * FROM challenges WHERE canonical_id = ?", ("CHINA_FITNESS_DAY_2026",)
+        )
+        assert row["title_zh"] == "全民健身日挑战"
+        assert row["predicate_human"] == "完成一次至少20分钟的任意体能训练"
+        assert row["predicate_parsed"] == 1
+        assert row["sequence"] == 3
+        assert len(report.ics_files) == 6
+        assert report.new_challenges == report.updated_challenges == []
+        assert report.notifications_sent == 0
+        assert len(adapter.download_calls) == download_count
+        assert pipeline.db.query("SELECT COUNT(*) AS n FROM notifications")[0]["n"] == notification_count
+        assert pipeline.update().ics_files == []
+    finally:
+        pipeline.close()
+
+
+def test_reference_change_rebuilds_calendar_on_unchanged_catalog(state_dir, output_dir):
+    config = _config()
+    pipeline, adapter = _pipeline(config, state_dir, output_dir)
+    try:
+        pipeline.bootstrap()
+    finally:
+        pipeline.close()
+    updated = make_config({
+        "sources": {"legacy": {"enabled": False}},
+        "references": {"CHINA_FITNESS_DAY_2026": {
+            "listed_stickers": 4,
+        }},
+    })
+    pipeline, adapter = _pipeline(updated, state_dir, output_dir)
+    try:
+        report = pipeline.update()
+        assert len(report.ics_files) == 6
+        assert adapter.download_calls == []
+        assert report.new_challenges == report.updated_challenges == []
+        assert report.notifications_sent == 0
+        from icalendar import Calendar
+
+        events = Calendar.from_ical((output_dir / "all.ics").read_bytes()).walk("VEVENT")
+        assert any("参考资料收录4款贴纸" in str(e["description"]) for e in events)
+        assert pipeline.update().ics_files == []
+    finally:
+        pipeline.close()
+
+
+def test_generate_reapplies_names_and_parser_offline(state_dir, output_dir):
+    pipeline, adapter = _pipeline(_config(), state_dir, output_dir)
+    try:
+        pipeline.bootstrap()
+        config = make_config({"names": {"CHINA_FITNESS_DAY": {"zh": "修订后的挑战名称"}}})
+        pipeline.config = config
+        pipeline.generator.config = config
+        pipeline.normalizer = Normalizer(config)
+        adapter.fetch_catalog = lambda: pytest.fail("generate must not fetch catalogs")
+        paths = pipeline.generate()
+        assert len(paths) == 6
+        row = pipeline.db.query_one(
+            "SELECT title_zh, sequence FROM challenges WHERE canonical_id = ?", ("CHINA_FITNESS_DAY_2026",)
+        )
+        assert row["title_zh"] == "修订后的挑战名称"
+        assert row["sequence"] == 0
+    finally:
+        pipeline.close()
+
+
+def test_failed_presentation_write_retries_on_next_unchanged_update(state_dir, output_dir, monkeypatch):
+    pipeline, adapter = _pipeline(_config(), state_dir, output_dir)
+    try:
+        pipeline.bootstrap()
+        with pipeline.db.transaction() as conn:
+            conn.execute("UPDATE challenges SET predicate_human = NULL")
+        original = pipeline.generator.generate_all
+
+        def fail_write(challenges):
+            raise OSError("simulated output failure")
+
+        monkeypatch.setattr(pipeline.generator, "generate_all", fail_write)
+        with pytest.raises(OSError, match="simulated output failure"):
+            pipeline.update()
+        monkeypatch.setattr(pipeline.generator, "generate_all", original)
+        calls = len(adapter.download_calls)
+        report = pipeline.update()
+        assert len(report.ics_files) == 6
+        assert report.notifications_sent == 0
+        assert len(adapter.download_calls) == calls
     finally:
         pipeline.close()
 

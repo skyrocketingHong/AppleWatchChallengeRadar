@@ -22,8 +22,9 @@ The service is designed for Debian or Ubuntu: a systemd timer runs a short-lived
 
 - Processes the Current and Legacy MobileAsset sources independently, so one failed source never overwrites successful data from the other.
 - Represents challenges with a canonical model for identifiers, date ranges, regional availability, completion rules, and triggers.
-- Merges fields with explicit precedence: manual overrides → Current → Legacy → derived values, while recording conflicts.
-- Renders supported Predicate rules into readable Chinese challenge conditions, such as “complete at least 20 minutes of any workout.”
+- Prefers Current fields and uses Legacy to fill missing values, while recording conflicts.
+- Describes workout duration and distance, daily totals, ring goals, consecutive days, and complete AND/OR conditions in Chinese. Unknown branches retain the original rule.
+- Adds verified challenge names, listed sticker counts, and participation notes. Calendar entries also show when the challenge appears in the Fitness app.
 - Publishes six stable feeds: <code>all</code>, <code>history</code>, <code>upcoming</code>, <code>global</code>, <code>cn</code>, and <code>us</code>.
 - Uses atomic ICS writes, stable UIDs, and incrementing SEQUENCE values to work reliably with calendar clients.
 - Deduplicates notifications with a persistent <code>event_key</code>; Bootstrap records history without sending historical alerts.
@@ -42,24 +43,24 @@ The Current source provides the newer challenge definitions. The Legacy source p
 
 ## Design Principles
 
-- **Independent source adapters.** Current and Legacy have separate adapters and schemas; source-specific behavior stays out of calendar, storage, and notification code.
-- **Canonical identity before output.** Both sources are normalized to one stable <code>canonical_id</code>. Identifier aliases are explicit configuration, never fuzzy title matching.
-- **Traceable merge policy.** The precedence order is manual override → Current → Legacy → derived value. Disagreements are retained as conflicts rather than silently overwritten.
-- **Two-level change detection.** Asset changes are detected per source first; only a changed canonical challenge can affect ICS files or notifications.
-- **Failure is not deletion.** A source may mark records removed only after that source fetched and parsed successfully. A failed request leaves prior records intact.
-- **Preserve uncertainty.** Unknown Predicate rules, workout types, and regional scope are retained as raw or <code>unknown</code>; unknown scope is never promoted to global.
-- **Calendar correctness.** ICS writes use a temporary file, validation, <code>fsync</code>, and atomic replacement. UIDs remain stable while meaningful changes increment SEQUENCE.
-- **Separate discovery from reminders.** Notifications announce source-side discovery or change, while ICS alarms remind subscribers that a challenge is approaching. Bootstrap establishes a baseline without historical alert spam.
+- Current and Legacy use separate adapters and schemas; source-specific behavior stays out of calendar, storage, and notification code.
+- Both sources use a stable <code>canonical_id</code>. Aliases require explicit configuration. Names never determine whether records are merged.
+- Current fields take precedence over Legacy fields. Conflicts are logged. The readable condition and parse status always belong to the selected original rule.
+- Asset changes are detected per source before comparing canonical records. Changes to local names, parsing, or reference data refresh calendars without sending challenge-change notifications.
+- A source may mark records removed only after a successful fetch and parse. A failed request leaves prior records intact.
+- Unknown conditions, workout types, and regional scope retain their original values or an explicit unknown label. Missing region data never means global availability.
+- ICS writes use a temporary file, validation, <code>fsync</code>, and atomic replacement. UIDs remain stable; business changes increment SEQUENCE.
+- Notifications report discoveries and changes. Calendar alarms provide upcoming reminders. Bootstrap establishes the baseline without historical notifications.
 
 ## Planning and Research References
 
-Only the two MESU catalogs above are runtime inputs. The links below are planning, reverse-engineering, and historical cross-check references retained for traceability; they are not runtime dependencies, and third-party sources do not imply Apple affiliation or endorsement.
+The two MESU catalogs above are the runtime network inputs. Supplementary challenge data is stored locally with a review date. See [challenge coverage and interpretation](docs/CHALLENGE_REFERENCE.md) for the snapshot, conversion rules, and differences between published descriptions and raw definitions.
 
 | Category | References retained from planning |
 | :--- | :--- |
-| Apple platform and asset research | [The Apple Wiki — asset types](https://theapplewiki.com/wiki/List_of_asset_types), [The Apple Wiki — MobileAssets](https://theapplewiki.com/wiki/MobileAssets), [NewOSXBook — activityawardsd entitlements](https://newosxbook.com/ent.php?exec=activityawardsd), [Apple Developer — HKWorkoutActivityType](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype), [Apple Support — Activity ring goals](https://support.apple.com/guide/watch/adjust-your-activity-ring-goals-apd29b30023c/watchos) |
-| Official challenge announcements | [Apple Newsroom — Get active with Apple Watch (2025)](https://www.apple.com/newsroom/2025/04/get-active-with-apple-watch/), [Apple Newsroom — New Year (2026)](https://www.apple.com/newsroom/2026/01/stay-active-in-the-new-year-with-apple-watch/) |
-| Challenge history cross-checks | [9to5Mac — Yoga Day 2026](https://9to5mac.com/2026/06/16/this-sundays-apple-watch-activity-challenge-celebrates-international-day-of-yoga/), [9to5Mac — National Fitness Day 2026](https://9to5mac.com/2026/08/04/apple-watch-national-fitness-day-challenge-returns-this-weekend/), [MacRumors Activity Challenge guide](https://www.macrumors.com/guide/activity-challenge/), [Kyle Seth Gray’s special-achievement archive](https://kylesethgray.com/a-list-of-apple-watch-special-achievements/), [Peter Wunder’s achievements archive](https://projects.peterwunder.de/achievements/) |
+| Apple platform and asset research | [The Apple Wiki: asset types](https://theapplewiki.com/wiki/List_of_asset_types), [The Apple Wiki: MobileAssets](https://theapplewiki.com/wiki/MobileAssets), [NewOSXBook: activityawardsd entitlements](https://newosxbook.com/ent.php?exec=activityawardsd), [Apple Developer: HKWorkoutActivityType](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype), [Apple Support: Activity ring goals](https://support.apple.com/guide/watch/adjust-your-activity-ring-goals-apd29b30023c/watchos) |
+| Official challenge announcements | [Apple Newsroom: Get active with Apple Watch (2025)](https://www.apple.com/newsroom/2025/04/get-active-with-apple-watch/), [Apple Newsroom: New Year (2026)](https://www.apple.com/newsroom/2026/01/stay-active-in-the-new-year-with-apple-watch/) |
+| Challenge history cross-checks | [9to5Mac: Yoga Day 2026](https://9to5mac.com/2026/06/16/this-sundays-apple-watch-activity-challenge-celebrates-international-day-of-yoga/), [9to5Mac: National Fitness Day 2026](https://9to5mac.com/2026/08/04/apple-watch-national-fitness-day-challenge-returns-this-weekend/), [MacRumors Activity Challenge guide](https://www.macrumors.com/guide/activity-challenge/), [Kyle Seth Gray’s special-achievement archive](https://kylesethgray.com/a-list-of-apple-watch-special-achievements/), [Peter Wunder’s achievements archive](https://projects.peterwunder.de/achievements/) |
 
 ## Technology
 
@@ -108,7 +109,7 @@ python -m pip install -e ".[dev]"
 | :--- | :--- |
 | <code>challenge-radar bootstrap</code> | Perform the first full import without historical notifications |
 | <code>challenge-radar update</code> | Fetch, parse, merge, persist, notify, and regenerate affected feeds |
-| <code>challenge-radar generate</code> | Regenerate ICS files from SQLite without network access |
+| <code>challenge-radar generate</code> | Refresh stored names and conditions, then regenerate ICS files without network access |
 | <code>challenge-radar status</code> | Show source health and challenge statistics |
 | <code>challenge-radar inspect-sources</code> | Show discovery results for both source catalogs |
 
@@ -143,7 +144,8 @@ The configuration directory is resolved in this order: <code>$CHALLENGE_RADAR_CO
 | File | Purpose |
 | :--- | :--- |
 | <code>config/config.yaml</code> | Source, path, feed, and notification settings |
-| <code>config/challenge-names.yaml</code> | Longest-prefix mappings from challenge identifiers to Chinese names |
+| <code>config/challenge-names.yaml</code> | Chinese and English names, matched by exact identifier or prefix ending at an underscore boundary |
+| <code>config/challenge-references.yaml</code> | Optional listed sticker counts, review dates, and notes tied to verified identifiers and rules |
 | <code>config/challenge-aliases.yaml</code> | Legacy-to-canonical identifier mappings |
 | <code>config/workout-types.yaml</code> | Workout type number to Chinese name mappings |
 
@@ -182,10 +184,16 @@ pyproject.toml             Package metadata and development dependencies
 | :--- | :--- |
 | [DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Debian/Ubuntu installation, systemd, Caddy, operations, upgrades, and troubleshooting |
 | [DEPLOYMENT_ZH.md](./docs/DEPLOYMENT_ZH.md) | 简体中文部署、运维、升级与故障排查指南 |
+| [CHALLENGE_REFERENCE.md](./docs/CHALLENGE_REFERENCE.md) | Challenge coverage, rule interpretation, reference data, and known source differences |
+| [CHALLENGE_REFERENCE_ZH.md](./docs/CHALLENGE_REFERENCE_ZH.md) | 挑战名称、条件解析、补充资料与已知来源差异 |
 
 ## License
 
 This project is licensed under the [GNU Affero General Public License v3.0](./LICENSE). If you run a modified version as a network service, you must make the corresponding source code available to its users under AGPL-3.0.
+
+## Copyright and Independence
+
+Apple Watch Activity Challenge award models, textures, and stickers are copyrighted by Apple Inc. AppleWatchChallengeRadar is an independent project and is not authorized, sponsored, or endorsed by Apple Inc.
 
 ## AI-Assisted Development
 

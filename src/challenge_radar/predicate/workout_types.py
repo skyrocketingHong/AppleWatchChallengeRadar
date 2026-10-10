@@ -63,5 +63,7 @@ class WorkoutTypeRegistry:
                 labels.append(name)
             else:
                 logger.warning("unknown workout type id %d in predicate", type_id)
-                labels.append(f"类型{type_id}")
+                labels.append(f"运动类型{type_id}（尚未识别）")
+        if len(labels) > 2:
+            return "、".join(labels[:-1]) + "或" + labels[-1]
         return "或".join(labels)

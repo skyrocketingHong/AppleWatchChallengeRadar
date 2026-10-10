@@ -36,6 +36,7 @@ STATE_BOOTSTRAP = "bootstrap_completed"
 STATE_LAST_SUCCESS = "last_successful_update"
 STATE_LAST_LEGACY = "last_legacy_success"
 STATE_LAST_CURRENT = "last_current_success"
+STATE_PRESENTATION = "presentation_config_fingerprint"
 
 _ADAPTERS: dict[str, type[ChallengeSourceAdapter]] = {
     "current": ActivityChallengeAssetsAdapter,
@@ -104,7 +105,8 @@ class Pipeline:
 
     def generate(self) -> list[Path]:
         """Regenerate all ICS from the database only (no network access)."""
-        return self.generator.generate_all(self._load_active_challenges())
+        self._refresh_presentations()
+        return self._generate_calendars(self._presentation_fingerprint())
 
     # ---- pipeline ----
 
@@ -145,9 +147,15 @@ class Pipeline:
         # Notifications (bootstrap records dedup keys but never sends).
         report.notifications_sent = self.notifier.handle(events, bootstrap=bootstrap)
 
-        # ICS only when something changed (or during bootstrap).
-        if report.new_challenges or report.updated_challenges or report.removed_future or bootstrap:
-            report.ics_files = self.generator.generate_all(self._load_active_challenges())
+        presentation_changed = self._refresh_presentations()
+        presentation_fingerprint = self._presentation_fingerprint()
+        # Local copy and reference updates do not create challenge notifications.
+        if (
+            report.new_challenges or report.updated_challenges or report.removed_future or bootstrap
+            or presentation_changed
+            or self.db.get_state(STATE_PRESENTATION) != presentation_fingerprint
+        ):
+            report.ics_files = self._generate_calendars(presentation_fingerprint)
 
         self.db.set_state(STATE_LAST_SUCCESS, now)
         return report
@@ -411,6 +419,48 @@ class Pipeline:
         )
 
     # ---- helpers ----
+
+    def _generate_calendars(self, fingerprint: str) -> list[Path]:
+        # Keep a failed write pending even if the refreshed rows are committed.
+        self.db.set_state(STATE_PRESENTATION, "pending")
+        paths = self.generator.generate_all(self._load_active_challenges())
+        self.db.set_state(STATE_PRESENTATION, fingerprint)
+        return paths
+
+    def _presentation_fingerprint(self) -> str:
+        return fingerprint_dict({
+            "names": self.config.names,
+            "types": self.config.workout_types,
+            "references": self.config.references,
+            "reference_source": self.config.reference_source,
+        })
+
+    def _refresh_presentations(self) -> bool:
+        """Refresh derived display fields while preserving identity and history."""
+        changed = False
+        with self.db.transaction() as conn:
+            for row in self.db.fetch_all_challenges(active_only=True):
+                challenge = _row_to_challenge(row)
+                if challenge is None:
+                    continue
+                self.normalizer.refresh_presentation(challenge)
+                before = (
+                    row["title_zh"], row["title_en"], row["predicate_human"], bool(row["predicate_parsed"])
+                )
+                after = (
+                    challenge.title_zh, challenge.title_en,
+                    challenge.predicate_human, challenge.predicate_parsed,
+                )
+                if before != after:
+                    conn.execute(
+                        "UPDATE challenges SET title_zh = ?, title_en = ?, "
+                        "predicate_human = ?, predicate_parsed = ? WHERE canonical_id = ?",
+                        (*after, challenge.canonical_id),
+                    )
+                    changed = True
+            if changed:
+                conn.execute("DELETE FROM system_state WHERE key = ?", (STATE_PRESENTATION,))
+        return changed
 
     def _load_active_challenges(self) -> list[CanonicalChallenge]:
         challenges: list[CanonicalChallenge] = []

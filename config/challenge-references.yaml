@@ -1,0 +1,234 @@
+# 按已核对的完整 Apple 标识关联资料，未核实的条目不添加补充说明。
+# listed_stickers 是参考资料收录的贴纸数量，不代表完整奖励数量。
+# note_predicate 防止 Apple 修改规则后继续展示旧说明。
+reference_source:
+  checked_on: '2026-10-10'
+references:
+  MINDFUL_MONTH_2026:
+    listed_stickers: 4
+    note: 参考说明中的冥想或体能训练时长为10分钟；Apple 原始规则中的体能训练门槛为300秒（5分钟）。两者不一致，参与时请核对健身 App 的说明。
+    note_predicate: todayMindfulMinutesValue >= 10 OR workout.duration >= 300
+  JAPAN_HEALTH_DAY_2026:
+    listed_stickers: 3
+  NATIONAL_PARKS_2026:
+    listed_stickers: 4
+  CHINA_FITNESS_DAY_2026:
+    listed_stickers: 4
+  YOGA_DAY_2026:
+    listed_stickers: 4
+  RUNNING_DAY_2026:
+    listed_stickers: 4
+  DANCE_DAY_2026:
+    listed_stickers: 4
+  EARTH_DAY_2026:
+    listed_stickers: 4
+  HEART_MONTH_2026:
+    listed_stickers: 4
+  NEW_YEAR_2026:
+    listed_stickers: 5
+    note: 在1月内连续7天达标。日历标注的是奖章可获得日期。
+    note_predicate: currentStreakForAllActivity >= 7
+  MEDITATION_DAY_2025:
+    listed_stickers: 4
+    note: 使用正念 App 或能将正念分钟数写入健康 App 的应用记录。
+    note_predicate: todayMindfulMinutesValue >= 5
+  VETERANS_DAY_2025:
+    listed_stickers: 4
+  MINDFUL_MONTH_2025:
+    listed_stickers: 4
+    note: 使用正念 App 或能将正念分钟数写入健康 App 的应用记录。
+    note_predicate: todayMindfulMinutesValue >= 10
+  NATIONAL_PARKS_2025:
+    listed_stickers: 4
+  CHINA_FITNESS_DAY_2025:
+    listed_stickers: 4
+  RUNNING_DAY_2025:
+    listed_stickers: 4
+  CLOSE_YOUR_RINGS_DAY_2025:
+    listed_stickers: 6
+  EARTH_DAY_2025:
+    listed_stickers: 4
+  HEART_MONTH_2025:
+    listed_stickers: 4
+  NEW_YEAR_2025:
+    listed_stickers: 5
+    note: 在1月内连续7天达标。日历标注的是奖章可获得日期。
+    note_predicate: currentStreakForAllActivity >= 7
+  VETERANS_DAY_2024:
+    listed_stickers: 4
+  MINDFUL_MONTH_2024:
+    listed_stickers: 4
+    note: 使用正念 App 或能将正念分钟数写入健康 App 的应用记录。
+    note_predicate: todayMindfulMinutesValue >= 10
+  NATIONAL_PARKS_2024:
+    listed_stickers: 4
+  CHINA_FITNESS_DAY_2024:
+    listed_stickers: 4
+  YOGA_DAY_2024:
+    listed_stickers: 4
+  RUNNING_DAY_2024:
+    listed_stickers: 4
+  MEDITATION_DAY_2024:
+    listed_stickers: 4
+    note: 使用正念 App 或能将正念分钟数写入健康 App 的应用记录。
+    note_predicate: todayMindfulMinutesValue >= 5
+  DANCE_DAY_2024:
+    listed_stickers: 4
+  EARTH_DAY_2024:
+    listed_stickers: 4
+  HEART_MONTH_2024:
+    listed_stickers: 4
+  NEW_YEAR_2024:
+    listed_stickers: 5
+    note: 在1月内连续7天达标。日历标注的是奖章可获得日期。
+    note_predicate: currentStreakForAllActivity >= 7
+  VETERANS_DAY_2023:
+    listed_stickers: 4
+  NATIONAL_PARKS_2023:
+    listed_stickers: 4
+  CHINA_FITNESS_DAY_2023:
+    listed_stickers: 4
+  YOGA_DAY_2023:
+    listed_stickers: 4
+  DANCE_DAY_2023:
+    listed_stickers: 4
+  EARTH_DAY_2023:
+    listed_stickers: 4
+  WOMENS_DAY_2023:
+    listed_stickers: 4
+  HEART_MONTH_2023:
+    listed_stickers: 4
+  UNITY_MONTH_2023:
+    listed_stickers: 4
+  LUNAR_NEW_YEAR_2023:
+    listed_stickers: 4
+  NEW_YEAR_2023:
+    listed_stickers: 5
+    note: 在1月内连续7天达标。日历标注的是奖章可获得日期。
+    note_predicate: currentStreakForAllActivity >= 7
+  VETERANS_DAY_2022:
+    listed_stickers: 4
+  NATIONAL_PARKS_2022:
+    listed_stickers: 4
+  CHINA_FITNESS_DAY_2022:
+    listed_stickers: 4
+  YOGA_DAY_2022:
+    listed_stickers: 4
+  DANCE_DAY_2022:
+    listed_stickers: 4
+  EARTH_DAY_2022:
+    listed_stickers: 4
+  WOMENS_DAY_2022:
+    listed_stickers: 4
+  HEART_MONTH_2022:
+    listed_stickers: 5
+  UNITY_MONTH_2022:
+    listed_stickers: 5
+  LUNAR_NEW_YEAR_2022:
+    listed_stickers: 4
+  NEW_YEAR_2022:
+    listed_stickers: 5
+    note: 在1月内连续7天达标。日历标注的是奖章可获得日期。
+    note_predicate: currentStreakForAllActivity >= 7
+  VETERANS_DAY_2021:
+    listed_stickers: 4
+  NATIONAL_PARKS_2021:
+    listed_stickers: 4
+  RUSSIA_FITNESS_DAY_2021:
+    listed_stickers: 4
+  CHINA_FITNESS_DAY_2021:
+    listed_stickers: 4
+  YOGA_DAY_2021:
+    listed_stickers: 4
+  DANCE_DAY_2021:
+    listed_stickers: 4
+  EARTH_DAY_2021:
+    listed_stickers: 4
+  WOMENS_DAY_2021:
+    listed_stickers: 5
+  HEART_MONTH_2021:
+    listed_stickers: 4
+  UNITY_MONTH_2021:
+    listed_stickers: 4
+  NEW_YEAR_2021:
+    listed_stickers: 5
+    note: 在1月内连续7天达标。日历标注的是奖章可获得日期。
+    note_predicate: currentStreakForAllActivity >= 7
+  TURKEY_TROT_2020:
+    listed_stickers: 4
+  VETERANS_DAY_2020:
+    listed_stickers: 4
+  NATIONAL_PARKS_2020:
+    listed_stickers: 4
+  CHINA_FITNESS_DAY_2020:
+    listed_stickers: 4
+  YOGA_DAY_2020:
+    listed_stickers: 3
+  ENVIRONMENT_DAY_2020:
+    listed_stickers: 3
+    note: 在当天至少12个不同小时内，每小时站立并走动至少1分钟。
+    note_predicate: todayStandValue >= 12
+  WOMENS_DAY_2020:
+    listed_stickers: 3
+  HEART_MONTH_2020:
+    listed_stickers: 3
+    note: 需在2月8日至2月14日每天合上锻炼圆环；2月14日为奖章可获得日期。
+    note_predicate: currentExerciseStreak >= 7
+  NEW_YEAR_2020:
+    listed_stickers: 5
+    note: 在1月内连续7天达标。日历标注的是奖章可获得日期。
+    note_predicate: currentStreakForAllActivity >= 7
+  TURKEY_TROT_2019:
+    listed_stickers: 2
+  VETERANS_DAY_2019:
+    listed_stickers: 1
+  JAPAN_HEALTH_DAY_2019:
+    listed_stickers: 3
+  NATIONAL_PARKS_2019:
+    listed_stickers: 4
+  CHINA_FITNESS_DAY_2019:
+    listed_stickers: 4
+  YOGA_DAY_2019:
+    listed_stickers: 4
+  EARTH_DAY_2019:
+    listed_stickers: 3
+  WOMENS_DAY_2019:
+    listed_stickers: 4
+  HEART_MONTH_2019:
+    listed_stickers: 3
+    note: 需在2月8日至2月14日每天合上锻炼圆环；2月14日为奖章可获得日期。
+    note_predicate: currentExerciseStreak >= 7
+  VETERANS_DAY_2018:
+    listed_stickers: 1
+  NATIONAL_PARKS_2018:
+    listed_stickers: 2
+  CHINA_FITNESS_DAY_2018:
+    listed_stickers: 3
+  EARTH_DAY_2018:
+    listed_stickers: 3
+  WOMENS_DAY_2018:
+    listed_stickers: 3
+  HEART_MONTH_2018:
+    listed_stickers: 3
+    note: 需在2月8日至2月14日每天合上锻炼圆环；2月14日为奖章可获得日期。
+    note_predicate: currentExerciseStreak >= 7
+  NEW_YEAR_2018:
+    listed_stickers: 1
+    note: 在1月内连续7天达标。日历标注的是奖章可获得日期。
+    note_predicate: currentStreakForAllActivity >= 7
+  TURKEY_TROT_2017:
+    listed_stickers: 1
+  VETERANS_DAY_2017:
+    listed_stickers: 1
+  NATIONAL_PARKS_2017:
+    listed_stickers: 4
+  MOTHERS_DAY_US_2017:
+    listed_stickers: 1
+  EARTH_DAY_2017:
+    listed_stickers: 3
+  NEW_YEAR_2017:
+    listed_stickers: 6
+    note: 在1月内任选完整一周，从周一到周日每天合上全部三个圆环。日历标注的是奖章可获得日期。
+    note_predicate: currentStreakForAllActivity >= 7 AND dayOfWeekForToday == dayOfWeekForLastDayOfFitnessWeek
+  TURKEY_TROT:
+    listed_stickers: 1

@@ -1,0 +1,312 @@
+{
+  "checked_on": "2026-10-10",
+  "catalog_url": "https://mesu.apple.com/assets/com_apple_MobileAsset_ActivityChallengeAssets/com_apple_MobileAsset_ActivityChallengeAssets.xml",
+  "cases": [
+    {
+      "identifiers": [
+        "NATIONAL_PARKS_2018"
+      ],
+      "predicate": "(workout.type == 37 OR workout.type == 52 OR workout.type == 70 OR workout.type == 71 OR workout.type == 24) AND workout.duration >= 3000",
+      "expected": "完成一次至少50分钟的跑步、步行、轮椅步行、轮椅跑步或徒步训练"
+    },
+    {
+      "identifiers": [
+        "MOTHERS_DAY_US_2017"
+      ],
+      "predicate": "(workout.type == 37 OR workout.type == 52 OR workout.type == 70 OR workout.type == 71) AND workout.kilometers >= 1.609",
+      "expected": "完成一次至少1.609公里的跑步、步行、轮椅步行或轮椅跑步训练"
+    },
+    {
+      "identifiers": [
+        "HEART_MONTH_2023",
+        "HEART_MONTH_2024",
+        "HEART_MONTH_2025",
+        "HEART_MONTH_2026"
+      ],
+      "predicate": "currentExercisePercentage >= 1.0",
+      "expected": "当天合上锻炼圆环"
+    },
+    {
+      "identifiers": [
+        "HEART_MONTH_2018",
+        "HEART_MONTH_2019",
+        "HEART_MONTH_2020"
+      ],
+      "predicate": "currentExerciseStreak >= 7",
+      "expected": "连续7天合上锻炼圆环"
+    },
+    {
+      "identifiers": [
+        "CLOSE_YOUR_RINGS_DAY_2025"
+      ],
+      "predicate": "currentMovePercentage >= 1.0 AND currentExercisePercentage >= 1.0 AND currentStandPercentage >= 1.0",
+      "expected": "当天合上活动、锻炼和站立圆环"
+    },
+    {
+      "identifiers": [
+        "WOMENS_DAY_2018"
+      ],
+      "predicate": "currentMovePercentage >= 2.0",
+      "expected": "当天活动圆环进度至少达到200%"
+    },
+    {
+      "identifiers": [
+        "UNITY_MONTH_2021",
+        "UNITY_MONTH_2022",
+        "UNITY_MONTH_2023"
+      ],
+      "predicate": "currentMoveStreak >= 7",
+      "expected": "连续7天合上活动圆环"
+    },
+    {
+      "identifiers": [
+        "NEW_YEAR_2018",
+        "NEW_YEAR_2020",
+        "NEW_YEAR_2021",
+        "NEW_YEAR_2022",
+        "NEW_YEAR_2023",
+        "NEW_YEAR_2024",
+        "NEW_YEAR_2025",
+        "NEW_YEAR_2026"
+      ],
+      "predicate": "currentStreakForAllActivity >= 7",
+      "expected": "连续7天合上活动、锻炼和站立圆环"
+    },
+    {
+      "identifiers": [
+        "NEW_YEAR_2017"
+      ],
+      "predicate": "currentStreakForAllActivity >= 7 AND dayOfWeekForToday == dayOfWeekForLastDayOfFitnessWeek",
+      "expected": "连续7天合上活动、锻炼和站立圆环，且在健身周的最后一天达标"
+    },
+    {
+      "identifiers": [
+        "HEART_MONTH_2022"
+      ],
+      "predicate": "todayExerciseValue >= 30",
+      "expected": "当天锻炼圆环累计至少30分钟"
+    },
+    {
+      "identifiers": [
+        "HEART_MONTH_2021"
+      ],
+      "predicate": "todayExerciseValue >= 60",
+      "expected": "当天锻炼圆环累计至少60分钟"
+    },
+    {
+      "identifiers": [
+        "MINDFUL_MONTH_2024",
+        "MINDFUL_MONTH_2025"
+      ],
+      "predicate": "todayMindfulMinutesValue >= 10",
+      "expected": "当天累计记录至少10分钟正念"
+    },
+    {
+      "identifiers": [
+        "MINDFUL_MONTH_2026"
+      ],
+      "predicate": "todayMindfulMinutesValue >= 10 OR workout.duration >= 300",
+      "expected": "当天累计记录至少10分钟正念，或完成一次至少5分钟的任意体能训练"
+    },
+    {
+      "identifiers": [
+        "MEDITATION_DAY_2024",
+        "MEDITATION_DAY_2025"
+      ],
+      "predicate": "todayMindfulMinutesValue >= 5",
+      "expected": "当天累计记录至少5分钟正念"
+    },
+    {
+      "identifiers": [
+        "ENVIRONMENT_DAY_2020"
+      ],
+      "predicate": "todayStandValue >= 12",
+      "expected": "当天完成至少12个站立小时"
+    },
+    {
+      "identifiers": [
+        "CHINA_FITNESS_DAY_2022",
+        "CHINA_FITNESS_DAY_2023",
+        "CHINA_FITNESS_DAY_2024",
+        "CHINA_FITNESS_DAY_2025",
+        "CHINA_FITNESS_DAY_2026",
+        "LUNAR_NEW_YEAR_2022",
+        "LUNAR_NEW_YEAR_2023",
+        "NATIONAL_PARKS_2023",
+        "NATIONAL_PARKS_2024",
+        "NATIONAL_PARKS_2025",
+        "WOMENS_DAY_2021",
+        "WOMENS_DAY_2022",
+        "WOMENS_DAY_2023"
+      ],
+      "predicate": "workout.duration >= 1170",
+      "expected": "完成一次至少20分钟的任意体能训练"
+    },
+    {
+      "identifiers": [
+        "YOGA_DAY_2021",
+        "YOGA_DAY_2022"
+      ],
+      "predicate": "workout.duration >= 1170 && workout.type == 57",
+      "expected": "完成一次至少20分钟的瑜伽训练"
+    },
+    {
+      "identifiers": [
+        "DANCE_DAY_2021",
+        "DANCE_DAY_2022",
+        "DANCE_DAY_2023",
+        "DANCE_DAY_2024",
+        "DANCE_DAY_2026"
+      ],
+      "predicate": "workout.duration >= 1170 AND (workout.type == 14 OR workout.type == 77 OR workout.type == 78)",
+      "expected": "完成一次至少20分钟的舞蹈类训练"
+    },
+    {
+      "identifiers": [
+        "NATIONAL_PARKS_2026"
+      ],
+      "predicate": "workout.duration >= 1170 AND (workout.type == 37 OR workout.type == 52 OR workout.type == 24 OR workout.type == 70 OR workout.type == 71)",
+      "expected": "完成一次至少20分钟的跑步、步行、徒步、轮椅步行或轮椅跑步训练"
+    },
+    {
+      "identifiers": [
+        "YOGA_DAY_2020"
+      ],
+      "predicate": "workout.duration >= 1200 && workout.type == 57",
+      "expected": "完成一次至少20分钟的瑜伽训练"
+    },
+    {
+      "identifiers": [
+        "WOMENS_DAY_2020"
+      ],
+      "predicate": "workout.duration >= 1200 AND (workout.type == 37 OR workout.type == 52 OR workout.type == 70 OR workout.type == 71 OR workout.type == 24)",
+      "expected": "完成一次至少20分钟的跑步、步行、轮椅步行、轮椅跑步或徒步训练"
+    },
+    {
+      "identifiers": [
+        "CHINA_FITNESS_DAY_2021",
+        "EARTH_DAY_2021",
+        "EARTH_DAY_2022",
+        "EARTH_DAY_2023",
+        "EARTH_DAY_2024",
+        "EARTH_DAY_2025",
+        "EARTH_DAY_2026",
+        "RUSSIA_FITNESS_DAY_2021"
+      ],
+      "predicate": "workout.duration >= 1770",
+      "expected": "完成一次至少30分钟的任意体能训练"
+    },
+    {
+      "identifiers": [
+        "CHINA_FITNESS_DAY_2018",
+        "CHINA_FITNESS_DAY_2019",
+        "CHINA_FITNESS_DAY_2020",
+        "EARTH_DAY_2018",
+        "EARTH_DAY_2019",
+        "JAPAN_HEALTH_DAY_2019",
+        "JAPAN_HEALTH_DAY_2026"
+      ],
+      "predicate": "workout.duration >= 1800",
+      "expected": "完成一次至少30分钟的任意体能训练"
+    },
+    {
+      "identifiers": [
+        "EARTH_DAY_2017"
+      ],
+      "predicate": "workout.duration >= 1800 AND (workout.type == 37 OR workout.type == 52 OR workout.type == 70 OR workout.type == 71 OR workout.type == 46 OR workout.type == 13)",
+      "expected": "完成一次至少30分钟的跑步、步行、轮椅步行、轮椅跑步、游泳或骑行训练"
+    },
+    {
+      "identifiers": [
+        "YOGA_DAY_2023",
+        "YOGA_DAY_2024",
+        "YOGA_DAY_2026"
+      ],
+      "predicate": "workout.duration >= 570 && workout.type == 57",
+      "expected": "完成一次至少10分钟的瑜伽训练"
+    },
+    {
+      "identifiers": [
+        "VETERANS_DAY_2017",
+        "VETERANS_DAY_2018",
+        "VETERANS_DAY_2019",
+        "VETERANS_DAY_2020",
+        "VETERANS_DAY_2021",
+        "VETERANS_DAY_2022",
+        "VETERANS_DAY_2023",
+        "VETERANS_DAY_2024",
+        "VETERANS_DAY_2025"
+      ],
+      "predicate": "workout.duration >= 660",
+      "expected": "完成一次至少11分钟的任意体能训练"
+    },
+    {
+      "identifiers": [
+        "YOGA_DAY_2019"
+      ],
+      "predicate": "workout.duration >= 900 && workout.type == 57",
+      "expected": "完成一次至少15分钟的瑜伽训练"
+    },
+    {
+      "identifiers": [
+        "NATIONAL_PARKS_2020",
+        "NATIONAL_PARKS_2021",
+        "NATIONAL_PARKS_2022"
+      ],
+      "predicate": "workout.kilometers >= 1.6 AND (workout.type == 37 OR workout.type == 52 OR workout.type == 24 OR workout.type == 70 OR workout.type == 71)",
+      "expected": "完成一次至少1.6公里的跑步、步行、徒步、轮椅步行或轮椅跑步训练"
+    },
+    {
+      "identifiers": [
+        "WOMENS_DAY_2019"
+      ],
+      "predicate": "workout.kilometers >= 1.6 AND (workout.type == 37 OR workout.type == 52 OR workout.type == 70 OR workout.type == 71 OR workout.type == 24)",
+      "expected": "完成一次至少1.6公里的跑步、步行、轮椅步行、轮椅跑步或徒步训练"
+    },
+    {
+      "identifiers": [
+        "NATIONAL_PARKS_2019"
+      ],
+      "predicate": "workout.kilometers >= 4.8 AND (workout.type == 37 OR workout.type == 52 OR workout.type == 24 OR workout.type == 70 OR workout.type == 71)",
+      "expected": "完成一次至少4.8公里的跑步、步行、徒步、轮椅步行或轮椅跑步训练"
+    },
+    {
+      "identifiers": [
+        "TURKEY_TROT_2020"
+      ],
+      "predicate": "workout.kilometers >= 4.98897 AND (workout.type == 24 OR workout.type == 37 OR workout.type == 52 OR workout.type == 70 OR workout.type == 71)",
+      "expected": "完成一次至少5公里的徒步、跑步、步行、轮椅步行或轮椅跑步训练"
+    },
+    {
+      "identifiers": [
+        "TURKEY_TROT_2017",
+        "TURKEY_TROT_2019"
+      ],
+      "predicate": "workout.kilometers >= 4.98897 AND (workout.type == 37 OR workout.type == 52 OR workout.type == 70 OR workout.type == 71)",
+      "expected": "完成一次至少5公里的跑步、步行、轮椅步行或轮椅跑步训练"
+    },
+    {
+      "identifiers": [
+        "RUNNING_DAY_2024",
+        "RUNNING_DAY_2025",
+        "RUNNING_DAY_2026"
+      ],
+      "predicate": "workout.kilometers >= 4.98897 AND (workout.type == 37 OR workout.type == 71)",
+      "expected": "完成一次至少5公里的跑步或轮椅跑步训练"
+    },
+    {
+      "identifiers": [
+        "TURKEY_TROT"
+      ],
+      "predicate": "workout.kilometers >= 5 AND (workout.type == 37 OR workout.type == 52 OR workout.type == 70 OR workout.type == 71)",
+      "expected": "完成一次至少5公里的跑步、步行、轮椅步行或轮椅跑步训练"
+    },
+    {
+      "identifiers": [
+        "NATIONAL_PARKS_2017"
+      ],
+      "predicate": "workout.kilometers >= 5.6 AND (workout.type == 71 OR workout.type == 70 OR workout.type == 52 OR workout.type == 37)",
+      "expected": "完成一次至少5.6公里的轮椅跑步、轮椅步行、步行或跑步训练"
+    }
+  ]
+}

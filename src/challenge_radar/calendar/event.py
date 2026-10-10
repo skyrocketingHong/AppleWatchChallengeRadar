@@ -10,6 +10,7 @@ from icalendar import Alarm, Event
 from icalendar.cal import Component
 
 from ..definition.models import SCOPE_GLOBAL, CanonicalChallenge
+from ..predicate.formatter import UNKNOWN_HUMAN
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +18,11 @@ _SOURCE_LABELS = {
     "current": "ActivityChallengeAssets",
     "legacy": "Activity.Achievements",
 }
+
+_COUNTRY_LABELS = {"CN": "中国", "US": "美国", "JP": "日本", "RU": "俄罗斯"}
+
+_COPYRIGHT_NOTICE = "Apple Watch 健身挑战的奖章模型、纹理与贴纸版权归 Apple Inc. 所有。"
+_INDEPENDENCE_NOTICE = "AppleWatchChallengeRadar 为独立项目，未经 Apple Inc. 授权、赞助或认可。"
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -32,8 +38,11 @@ def _scope_label(challenge: CanonicalChallenge) -> str:
     if challenge.scope_type == SCOPE_GLOBAL:
         return "全球"
     if challenge.scope_type == "regional":
-        codes = ",".join(challenge.country_codes) if challenge.country_codes else "未知"
-        return f"{codes} 限定"
+        codes = "、".join(
+            f"{_COUNTRY_LABELS[code]}（{code}）" if code in _COUNTRY_LABELS else code
+            for code in challenge.country_codes
+        ) if challenge.country_codes else "未知"
+        return f"仅限{codes}"
     return "未知"
 
 
@@ -43,27 +52,47 @@ def _title(challenge: CanonicalChallenge, config: Any) -> str:
     return f"{prefix}{name}"
 
 
+def _date_range(start: str | None, end: str | None) -> str | None:
+    if start and end and start != end:
+        return f"{start} 至 {end}"
+    if start:
+        return start
+    return f"截至 {end}（开始日期未知）" if end else None
+
+
+def _reference(challenge: CanonicalChallenge, config: Any) -> dict[str, Any]:
+    reference = config.references.get(challenge.canonical_id, {})
+    return reference if isinstance(reference, dict) else {}
+
+
 def _description(challenge: CanonicalChallenge, config: Any) -> str:
-    lines = ["Apple Watch 限定健身挑战", ""]
-    lines.append("挑战：")
-    lines.append(challenge.title_zh or challenge.title_en or challenge.canonical_id)
-    lines.append("")
-    lines.append("范围：")
-    lines.append(_scope_label(challenge))
-    lines.append("")
-    lines.append("完成条件：")
-    lines.append(challenge.predicate_human or "暂未识别的 Apple 挑战条件")
-    if challenge.availability_start:
-        lines.extend(["", "挑战日期：", challenge.availability_start])
-        if challenge.availability_end and challenge.availability_end != challenge.availability_start:
-            lines[-1] += f" ~ {challenge.availability_end}"
+    name = challenge.title_zh or challenge.title_en or challenge.canonical_id
+    lines = [f"挑战：{name}", f"适用地区：{_scope_label(challenge)}", "", "完成条件（Apple 规则解析）："]
+    lines.append(challenge.predicate_human or UNKNOWN_HUMAN)
+    availability = _date_range(challenge.availability_start, challenge.availability_end)
+    if availability:
+        lines.extend(["", f"获奖日期：{availability}"])
+    visibility = _date_range(challenge.visibility_start, challenge.visibility_end)
+    if visibility:
+        lines.append(f"健身 App 显示日期：{visibility}")
     if challenge.alert_dates:
-        lines.extend(["", "Apple 提醒日期：", "、".join(challenge.alert_dates)])
+        lines.append(f"Apple 提醒日期：{'、'.join(challenge.alert_dates)}")
+    reference = _reference(challenge, config)
+    if reference:
+        if reference.get("note") and reference.get("note_predicate") == challenge.predicate_raw:
+            lines.extend(["", "补充说明：", reference["note"]])
+        count = reference.get("listed_stickers")
+        if isinstance(count, int) and not isinstance(count, bool) and count >= 0:
+            lines.extend(["", f"参考资料收录{count}款贴纸，不代表完整奖励数量。"])
+        checked_on = config.reference_source.get("checked_on")
+        if checked_on:
+            lines.append(f"资料核对日期：{checked_on}")
     if config.calendar.get("includeRawPredicate", True) and challenge.predicate_raw:
-        lines.extend(["", "Apple 内部规则：", challenge.predicate_raw])
-    lines.extend(["", "Identifier：", challenge.canonical_id])
+        lines.extend(["", "Apple 原始规则：", challenge.predicate_raw])
+    lines.extend(["", f"挑战标识：{challenge.canonical_id}"])
     source_names = [_SOURCE_LABELS.get(s, s) for s in challenge.sources]
-    lines.extend(["", "数据来源：", "、".join(source_names)])
+    lines.append(f"定义来源：{'、'.join(source_names)}")
+    lines.extend(["", _COPYRIGHT_NOTICE, _INDEPENDENCE_NOTICE])
     return "\n".join(lines)
 
 

@@ -81,10 +81,22 @@ def test_alert_dates_union():
     assert merged.alert_dates == ["2026-08-06", "2026-08-07"]
 
 
-def test_predicate_parsed_any():
+def test_predicate_parsed_matches_selected_source():
     legacy = _challenge("X", "legacy", predicate_human=None)
     legacy.predicate_parsed = False
     current = _challenge("X", "current", predicate_human="完成至少20分钟任意锻炼")
     current.predicate_parsed = True
     merged = merge_challenges([legacy, current])
     assert merged.predicate_parsed is True
+
+
+def test_unknown_current_rule_cannot_borrow_legacy_description():
+    legacy = _challenge("X", "legacy", predicate_human="旧版条件")
+    legacy.predicate_raw = "workout.duration >= 1170"
+    legacy.predicate_parsed = True
+    current = _challenge("X", "current")
+    current.predicate_raw = "newMetric >= 5"
+    merged = merge_challenges([legacy, current])
+    assert merged.predicate_raw == "newMetric >= 5"
+    assert merged.predicate_human is None
+    assert merged.predicate_parsed is False

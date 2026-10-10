@@ -8,9 +8,10 @@ recording the raw predicate as unparsed.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
-from typing import Any, Union
+from typing import Union
 
 NUMBER_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?")
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*")
@@ -25,7 +26,7 @@ END_WORDS = AND_WORDS | OR_WORDS
 class Comparison:
     metric: str
     op: str
-    value: float
+    value: float | str
 
 
 @dataclass
@@ -140,17 +141,23 @@ class _Parser:
             return expr
         if token in OPS or token in ("&&", "||", ")"):
             raise ParseError(f"unexpected token {token!r}")
-        # token is an identifier (metric name)
+        if not IDENT_RE.fullmatch(token):
+            raise ParseError(f"expected metric name, got {token!r}")
         op = self.tokens.next()
         if op not in OPS:
             raise ParseError(f"expected comparison operator after {token!r}, got {op!r}")
         value_token = self.tokens.next()
         if value_token is None or value_token in END_WORDS or value_token in OPS:
-            raise ParseError(f"expected numeric value after {token!r}{op!r}, got {value_token!r}")
-        try:
-            value = float(value_token)
-        except ValueError as exc:
-            raise ParseError(f"invalid numeric value {value_token!r}") from exc
+            raise ParseError(f"expected value after {token!r}{op!r}, got {value_token!r}")
+        if NUMBER_RE.fullmatch(value_token):
+            value: float | str = float(value_token)
+            if not math.isfinite(value):
+                raise ParseError("non-finite numeric value")
+        elif IDENT_RE.fullmatch(value_token):
+            # ASVS 1.5.2: symbolic operands stay data; no expression evaluation.
+            value = value_token
+        else:
+            raise ParseError(f"invalid value {value_token!r}")
         return Comparison(metric=token, op=op, value=value)
 
 
@@ -158,10 +165,12 @@ def parse_predicate(raw: str) -> ParseResult:
     """Parse a predicate string into an AST; never raises."""
     if not raw or not raw.strip():
         return ParseResult(ok=False, error="empty predicate", ast=None, raw=raw)
+    if len(raw) > 16384:
+        return ParseResult(ok=False, error="predicate too long", raw=raw)
     try:
         ast = _Parser(raw).parse()
         return ParseResult(ok=True, ast=ast, raw=raw)
-    except ParseError as exc:
+    except (ParseError, RecursionError) as exc:
         return ParseResult(ok=False, error=str(exc), ast=None, raw=raw)
 
 
@@ -181,15 +190,20 @@ def type_or_group(expr: Expr) -> tuple[list[int], bool]:
     """If expr is OR-workout.type==N (or a single such comparison), return
     (type_ids, True); otherwise ([], False)."""
     if isinstance(expr, Comparison):
-        if expr.metric == "workout.type" and expr.op == "==":
+        if (
+            expr.metric == "workout.type" and expr.op == "=="
+            and isinstance(expr.value, (int, float))
+            and math.isfinite(expr.value) and expr.value >= 0
+            and expr.value == int(expr.value)
+        ):
             return [int(expr.value)], True
         return [], False
     if expr.op == "OR":
         ids: list[int] = []
         for child in expr.children:
-            if isinstance(child, Comparison) and child.metric == "workout.type" and child.op == "==":
-                ids.append(int(child.value))
-            else:
+            child_ids, is_type = type_or_group(child)
+            if not is_type:
                 return [], False
+            ids.extend(child_ids)
         return ids, True
     return [], False

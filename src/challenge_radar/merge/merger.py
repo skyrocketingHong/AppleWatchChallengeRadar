@@ -27,8 +27,6 @@ _FIRST_FIELDS = (
     "visibility_end",
     "availability_start",
     "availability_end",
-    "predicate_raw",
-    "predicate_human",
     "trigger_mask",
     "badge_shape",
     "display_order",
@@ -65,8 +63,12 @@ def merge_challenges(challenges: list[CanonicalChallenge]) -> CanonicalChallenge
         if value is not None:
             setattr(merged, field, value)
 
-    # Predicate parsed flag: true if any source parsed successfully.
-    merged.predicate_parsed = any(c.predicate_parsed for c in challenges)
+    # The description and parsed flag must belong to the chosen raw rule.
+    # A readable Legacy rule cannot stand in for an unknown Current rule.
+    predicate_source = next((c for c in ordered if c.predicate_raw), ordered[0])
+    merged.predicate_raw = predicate_source.predicate_raw
+    merged.predicate_human = predicate_source.predicate_human
+    merged.predicate_parsed = predicate_source.predicate_parsed
 
     # Scope: prefer non-unknown from higher priority source.
     for challenge in ordered:
