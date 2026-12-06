@@ -10,13 +10,13 @@
 
 <p align="center">
   <a href="https://github.com/skyrocketingHong/AppleWatchChallengeRadar/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/skyrocketingHong/AppleWatchChallengeRadar/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11 or later">
+  <img src="https://img.shields.io/badge/Rust-1.94%2B-93450A?logo=rust&amp;logoColor=white" alt="Rust 1.94 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0 license"></a>
 </p>
 
 AppleWatchChallengeRadar monitors Apple MobileAsset definitions for Apple Watch Limited Edition Challenges. It keeps the Current and Legacy sources independent, normalizes and merges their results into SQLite, publishes stable ICS calendar feeds, and notifies you when a challenge is added, materially updated, or withdrawn before it starts.
 
-The service is designed for Debian or Ubuntu: a systemd timer runs a short-lived update task, and an existing Caddy instance can serve the generated calendars. It does not require Docker, a separate database service, or a long-running Python web process.
+A Rust service runs the updates in Docker Compose. The repository can be deployed independently or managed from FuyaoManager. Caddy continues to serve the generated calendar files.
 
 ## Highlights
 
@@ -39,7 +39,7 @@ The runtime uses the following public Apple MobileAsset catalog endpoints. They 
 | Legacy | <code>com.apple.MobileAsset.Activity.Achievements</code> | [Activity.Achievements catalog](https://mesu.apple.com/assets/com_apple_MobileAsset_Activity_Achievements/com_apple_MobileAsset_Activity_Achievements.xml) |
 | Current | <code>com.apple.MobileAsset.ActivityChallengeAssets</code> | [ActivityChallengeAssets catalog](https://mesu.apple.com/assets/com_apple_MobileAsset_ActivityChallengeAssets/com_apple_MobileAsset_ActivityChallengeAssets.xml) |
 
-The Current source provides the newer challenge definitions. The Legacy source preserves older records and is intentionally not parsed as if it had the Current source schema.
+The Current source provides challenge definitions. Legacy uses its own adapter. Catalog entries without a recognized challenge identifier remain visible in source inspection and cannot withdraw stored records.
 
 ## Design Principles
 
@@ -66,54 +66,38 @@ The two MESU catalogs above are the runtime network inputs. Supplementary challe
 
 | Area | Main technologies |
 | :--- | :---------------- |
-| Runtime | Python 3.11+ |
+| Runtime | Rust 1.94+, Cargo |
 | Sources | Apple MobileAsset MESU, Current and Legacy adapters |
 | Storage | SQLite |
-| Calendar output | icalendar, RFC 5545 |
-| Configuration | YAML and environment-variable overrides |
-| Scheduling and hosting | systemd timer and Caddy |
-| Quality | pytest and GitHub Actions |
-
-## Requirements
-
-Local development requires Python 3.11 or later and network access to Apple MESU. Production deployments are intended for Debian or Ubuntu with Conda, systemd, and Caddy.
+| Calendar output | RFC 5545 |
+| Configuration | YAML and environment variable overrides |
+| Scheduling and hosting | Docker Compose and Caddy |
+| Quality | Rust tests and GitHub Actions |
 
 ## Quick Start
 
-~~~bash
-git clone https://github.com/skyrocketingHong/AppleWatchChallengeRadar.git
-cd AppleWatchChallengeRadar
-
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-
-python -m pytest
-challenge-radar bootstrap --state-dir ./var --output-dir ./output
-~~~
-
-The first <code>bootstrap</code> creates a local baseline and ICS feeds without sending notifications for historical challenges. Use <code>update</code> for subsequent incremental checks.
-
-Alternatively, create the provided Conda environment:
+Install Rust 1.94 or later. Network access to Apple MobileAsset is required for updates. The tracked sample configuration has disabled notification providers.
 
 ~~~bash
-conda env create -f environment.yml
-conda activate apple-watch-challenge-radar
-python -m pip install -e ".[dev]"
+cargo test --locked
+cargo run --locked -- bootstrap --config-dir ./config --state-dir ./var --output-dir ./output
+cargo run --locked -- status --config-dir ./config --state-dir ./var
 ~~~
+
+Use [the deployment guide](docs/DEPLOYMENT.md) for Docker Compose, FuyaoManager, and migration of existing state and feeds.
 
 ## Commands
 
 | Command | Purpose |
 | :--- | :--- |
-| <code>challenge-radar bootstrap</code> | Perform the first full import without historical notifications |
-| <code>challenge-radar update</code> | Fetch, parse, merge, persist, notify, and regenerate affected feeds |
-| <code>challenge-radar generate</code> | Refresh stored names and conditions, then regenerate ICS files without network access |
-| <code>challenge-radar status</code> | Show source health and challenge statistics |
-| <code>challenge-radar inspect-sources</code> | Show discovery results for both source catalogs |
+| `challenge-radar bootstrap` | Perform a first import without historical notifications |
+| `challenge-radar update` | Fetch, parse, merge, persist, notify, and regenerate affected feeds |
+| `challenge-radar generate` | Refresh names and conditions, then regenerate ICS files offline |
+| `challenge-radar status` | Show source and challenge statistics as JSON |
+| `challenge-radar inspect-sources` | Show discovery results for the stored catalogs |
+| `challenge-radar serve` | Run immediately and then once an hour |
 
-<code>bootstrap</code> and <code>update</code> accept <code>--state-dir</code> and <code>--output-dir</code> for local runs.
+The CLI accepts `--config-dir`, `--state-dir` and `--output-dir`.
 
 ## Architecture
 
@@ -139,7 +123,7 @@ Fetching, parsing, caching, and change detection are bounded by each source. Can
 
 ## Configuration and Security
 
-The configuration directory is resolved in this order: <code>$CHALLENGE_RADAR_CONFIG_DIR</code> → <code>/opt/apple-watch-challenge-radar/config</code> → <code>&lt;repository root&gt;/config</code>.
+The configuration directory is selected by `--config-dir`, `CHALLENGE_RADAR_CONFIG_DIR`, `/opt/apple-watch-challenge-radar/config`, then `./config` in priority order.
 
 | File | Purpose |
 | :--- | :--- |
@@ -149,40 +133,37 @@ The configuration directory is resolved in this order: <code>$CHALLENGE_RADAR_CO
 | <code>config/challenge-aliases.yaml</code> | Legacy-to-canonical identifier mappings |
 | <code>config/workout-types.yaml</code> | Workout type number to Chinese name mappings |
 
-Webhook URLs, Bark device keys, and ntfy topics must be injected through environment variables. Do not commit them to the repository or include them in generated calendars.
+Keep notification credentials in private configuration or pass them to the native CLI through `RADAR_*_FILE` or the existing `RADAR_*` environment variables. The runtime never writes them into the calendars or notification logs.
 
 ## Quality Checks
 
 ~~~bash
-python -m pytest
-python -m compileall -q src tests
+cargo fmt --all -- --check
+cargo test --locked --all-targets
+RADAR_IMAGE=apple-watch-challenge-radar:check docker compose config --quiet
 ~~~
 
-GitHub Actions runs the test suite for pushes and pull requests targeting <code>main</code>. Local databases, ICS output, Python caches, virtual environments, and editor files are excluded by <code>.gitignore</code>.
+GitHub Actions runs these checks and builds the Docker image on pushes and pull requests targeting `main`.
 
 ## Project Layout
 
 ~~~text
-.github/workflows/         GitHub Actions continuous integration
-config/                    Version-controlled public YAML configuration
-docs/
-├── DEPLOYMENT.md          English deployment and operations guide
-└── DEPLOYMENT_ZH.md       简体中文部署与运维指南
-scripts/                   Installation and uninstallation scripts
-src/challenge_radar/       Source adapters, parsing, merging, storage, ICS, notifications
-tests/
-├── fixtures/              Reproducible challenge-definition samples
-├── unit/                  Module-level tests
-└── integration/           Pipeline tests
-environment.yml            Conda environment definition
-pyproject.toml             Package metadata and development dependencies
+.github/workflows/     GitHub Actions validation and image build
+config/                Shared, version-controlled YAML configuration
+src/                   Rust pipeline, CLI, source adapters, storage, calendars, notifications
+tests/fixtures/        Recorded Apple predicate data
+Cargo.toml             Package metadata and dependencies
+Cargo.lock             Locked Rust dependencies
+Dockerfile             Multi-stage image build
+compose.yaml           Scheduled service, read-only config, persistent state and output
+docs/                  Deployment guides and challenge references
 ~~~
 
 ## Documentation
 
 | Document | Contents |
 | :--- | :--- |
-| [DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Debian/Ubuntu installation, systemd, Caddy, operations, upgrades, and troubleshooting |
+| [DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Docker Compose, FuyaoManager, Caddy, migration and rollback |
 | [DEPLOYMENT_ZH.md](./docs/DEPLOYMENT_ZH.md) | 简体中文部署、运维、升级与故障排查指南 |
 | [CHALLENGE_REFERENCE.md](./docs/CHALLENGE_REFERENCE.md) | Challenge coverage, rule interpretation, reference data, and known source differences |
 | [CHALLENGE_REFERENCE_ZH.md](./docs/CHALLENGE_REFERENCE_ZH.md) | 挑战名称、条件解析、补充资料与已知来源差异 |

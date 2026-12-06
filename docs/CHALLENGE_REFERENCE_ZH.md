@@ -81,7 +81,7 @@ todayMindfulMinutesValue >= 10 OR workout.duration >= 300
 如需立即离线应用本地资料，在已配置的安装环境运行：
 
 ```bash
-challenge-radar generate
+docker compose -f compose.yaml exec radar challenge-radar generate
 ```
 
 该命令按现有配置读取数据库，更新派生的名称和可读条件，并重新生成已启用的 ICS 文件；默认配置生成六份日历，不访问网络或发送通知。执行失败时先按日志检查配置目录、数据库路径和输出目录权限，不删除状态目录。它不需要额外清理；如需恢复原文案，恢复对应代码与配置后再次生成即可。

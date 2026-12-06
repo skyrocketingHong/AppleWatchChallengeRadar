@@ -1,0 +1,45 @@
+name: apple-watch-challenge-radar
+services:
+  radar:
+    image: ${RADAR_IMAGE:?Set RADAR_IMAGE to a locally built or loaded image}
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 150s
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      CHALLENGE_RADAR_CONFIG_DIR: /config
+      CHALLENGE_RADAR_STATE_DIR: /data
+      CHALLENGE_RADAR_OUTPUT_DIR: /output
+    volumes:
+      - type: bind
+        source: ${RADAR_CONFIG_DIR:-/opt/apple-watch-challenge-radar/config}
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${RADAR_STATE_DIR:-/var/lib/apple-watch-challenge-radar}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${RADAR_OUTPUT_DIR:-/var/www/apple-watch-challenges}
+        target: /output
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, /usr/local/bin/challenge-radar, healthcheck]
+      interval: 15s
+      timeout: 10s
+      start_period: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'

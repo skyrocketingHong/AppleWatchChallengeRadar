@@ -10,13 +10,13 @@
 
 <p align="center">
   <a href="https://github.com/skyrocketingHong/AppleWatchChallengeRadar/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/skyrocketingHong/AppleWatchChallengeRadar/ci.yml?branch=main&amp;label=CI" alt="CI 状态"></a>
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11 或更高版本">
+  <img src="https://img.shields.io/badge/Rust-1.94%2B-93450A?logo=rust&amp;logoColor=white" alt="Rust 1.94 或更高版本">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0 许可证"></a>
 </p>
 
 AppleWatchChallengeRadar 持续监控 Apple MobileAsset 中的 Apple Watch 限定挑战定义，将来自 Current 与 Legacy 数据源的信息规范化、合并并写入 SQLite；随后生成可订阅的 ICS 日历，并在挑战新增、业务规则变更或未来挑战撤回时推送通知。
 
-服务以 systemd timer 触发的一次性任务运行，无需常驻 Web 进程。它适合部署在 Debian/Ubuntu 服务器上，通过现有 Caddy 静态托管日历文件。
+Rust 服务通过 Docker Compose 定时更新，可以独立部署或由 FuyaoManager 管理。Caddy 继续静态托管生成的日历。
 
 ## 核心特性
 
@@ -39,7 +39,7 @@ AppleWatchChallengeRadar 持续监控 Apple MobileAsset 中的 Apple Watch 限�
 | Legacy | <code>com.apple.MobileAsset.Activity.Achievements</code> | [Activity.Achievements Catalog](https://mesu.apple.com/assets/com_apple_MobileAsset_Activity_Achievements/com_apple_MobileAsset_Activity_Achievements.xml) |
 | Current | <code>com.apple.MobileAsset.ActivityChallengeAssets</code> | [ActivityChallengeAssets Catalog](https://mesu.apple.com/assets/com_apple_MobileAsset_ActivityChallengeAssets/com_apple_MobileAsset_ActivityChallengeAssets.xml) |
 
-Current Source 用于获取较新的挑战定义；Legacy Source 用于保留较早记录，且不会被按 Current Source 的 Schema 强行解析。
+Current 提供挑战定义。Legacy 使用独立适配器，无法识别挑战标识的目录条目可在来源检查中查看，已有记录不会因此撤回。
 
 ## 设计原则
 
@@ -64,56 +64,40 @@ Current Source 用于获取较新的挑战定义；Legacy Source 用于保留较
 
 ## 技术栈
 
-| 类别 | 主要技术 |
+| 范围 | 技术 |
 | :--- | :--- |
-| 运行时 | Python 3.11+ |
-| 数据源 | Apple MobileAsset MESU（Current / Legacy） |
-| 数据处理 | 标准库、PyYAML、Canonical Model、字段级合并 |
-| 持久化 | SQLite |
-| 日历输出 | icalendar、RFC 5545 |
-| 调度与托管 | systemd timer、Caddy |
-| 质量保障 | pytest、GitHub Actions |
-
-## 环境要求
-
-本地开发需要 Python 3.11 或更高版本，以及可访问 Apple MESU 数据源的网络。生产环境建议使用 Debian/Ubuntu、Conda、systemd 与 Caddy；服务本身不依赖 Docker、数据库服务或常驻 Python Web 进程。
+| 运行时 | Rust 1.94+、Cargo |
+| 数据源 | Apple MobileAsset MESU，Current 和 Legacy 适配器 |
+| 存储 | SQLite |
+| 日历输出 | RFC 5545 |
+| 配置 | YAML 和环境变量覆盖 |
+| 调度与托管 | Docker Compose、Caddy |
+| 质量验证 | Rust 测试、GitHub Actions |
 
 ## 快速开始
 
-~~~bash
-git clone https://github.com/skyrocketingHong/AppleWatchChallengeRadar.git
-cd AppleWatchChallengeRadar
-
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-
-python -m pytest
-challenge-radar bootstrap --state-dir ./var --output-dir ./output
-~~~
-
-首次执行 <code>bootstrap</code> 会建立本地数据基线并生成日历，但不会为历史挑战发送通知。后续使用 <code>update</code> 获取增量变更。
-
-如使用 Conda，可改为：
+安装 Rust 1.94 或更高版本。更新任务需要访问 Apple MobileAsset。仓库内的示例配置关闭了各通知通道。
 
 ~~~bash
-conda env create -f environment.yml
-conda activate apple-watch-challenge-radar
-python -m pip install -e ".[dev]"
+cargo test --locked
+cargo run --locked -- bootstrap --config-dir ./config --state-dir ./var --output-dir ./output
+cargo run --locked -- status --config-dir ./config --state-dir ./var
 ~~~
+
+Docker Compose、FuyaoManager 接入及现有数据迁移见[部署指南](docs/DEPLOYMENT_ZH.md)。
 
 ## 常用命令
 
 | 命令 | 用途 |
 | :--- | :--- |
-| <code>challenge-radar bootstrap</code> | 首次全量导入；仅记录通知去重键，不推送历史事件 |
-| <code>challenge-radar update</code> | 拉取、解析、合并、持久化、通知并生成 ICS |
-| <code>challenge-radar generate</code> | 重新应用名称和条件解析，再从 SQLite 生成 ICS，不访问网络 |
-| <code>challenge-radar status</code> | 输出数据源健康状态与挑战统计 |
-| <code>challenge-radar inspect-sources</code> | 输出两个数据源的 catalog 发现结果 |
+| `challenge-radar bootstrap` | 建立首轮基线，跳过历史通知 |
+| `challenge-radar update` | 抓取、解析、合并、落库、发送通知并刷新受影响的日历 |
+| `challenge-radar generate` | 重新应用名称和条件说明，离线生成 ICS |
+| `challenge-radar status` | 以 JSON 输出来源状态和挑战统计 |
+| `challenge-radar inspect-sources` | 查看已保存目录的识别情况 |
+| `challenge-radar serve` | 启动时运行一次，随后每小时执行 |
 
-<code>bootstrap</code> 与 <code>update</code> 可通过 <code>--state-dir</code> 和 <code>--output-dir</code> 覆盖默认运行目录，便于本地验证。
+命令支持 `--config-dir`、`--state-dir` 和 `--output-dir`。
 
 ## 架构与数据流
 
@@ -139,53 +123,48 @@ Apple MobileAsset MESU
 
 ## 配置与安全边界
 
-配置目录按以下顺序查找：<code>$CHALLENGE_RADAR_CONFIG_DIR</code> → <code>/opt/apple-watch-challenge-radar/config</code> → <code>&lt;仓库根&gt;/config</code>。
-
-<code>config/</code> 中包含挑战名称、Legacy alias、运动类型以及服务配置。Webhook URL、Bark Device Key、ntfy Topic 等敏感值应通过环境变量注入，不能写入 Git 仓库或 ICS 输出。
+配置目录依次按 `--config-dir`、`CHALLENGE_RADAR_CONFIG_DIR`、`/opt/apple-watch-challenge-radar/config` 和 `./config` 查找。
 
 | 文件 | 用途 |
 | :--- | :--- |
-| <code>config/config.yaml</code> | 数据源、路径、Feed 与通知开关 |
-| <code>config/challenge-names.yaml</code> | 中英文名称，按完整标识或下划线边界进行最长前缀匹配 |
-| <code>config/challenge-references.yaml</code> | 可选补充资料：按已核实标识关联贴纸收录数量、核对日期和与原始规则绑定的说明 |
-| <code>config/challenge-aliases.yaml</code> | Legacy identifier 到 Canonical identifier 的映射 |
-| <code>config/workout-types.yaml</code> | 运动类型编号到中文名称的映射 |
+| `config/config.yaml` | 数据源、路径、日历和通知设置 |
+| `config/challenge-names.yaml` | 按完整标识或下划线边界的前缀匹配中英文挑战名称 |
+| `config/challenge-references.yaml` | 可选，保存贴纸数量、核对日期及与挑战标识和规则关联的说明 |
+| `config/challenge-aliases.yaml` | Legacy 标识到统一标识的显式映射 |
+| `config/workout-types.yaml` | 运动类型编号到中文名称的映射 |
+
+通知凭据存放在私有配置中。本地命令也可通过 `RADAR_*_FILE` 或原有 `RADAR_*` 环境变量注入。运行时不把凭据写入日历或通知日志。
 
 ## 构建与质量检查
 
-提交前建议执行：
-
 ~~~bash
-python -m pytest
-python -m compileall -q src tests
+cargo fmt --all -- --check
+cargo test --locked --all-targets
+RADAR_IMAGE=apple-watch-challenge-radar:check docker compose config --quiet
 ~~~
 
-GitHub Actions 会在 <code>main</code> 的推送与 Pull Request 中安装开发依赖并运行测试。生成的 SQLite 数据库、ICS 输出、虚拟环境、Python 缓存和本地编辑器文件均已由 <code>.gitignore</code> 排除。
+推送至 `main` 或以 `main` 为目标发起 Pull Request 时，GitHub Actions 运行上述检查并构建 Docker 镜像。
 
 ## 项目结构
 
 ~~~text
-.github/workflows/         GitHub Actions 持续集成
-config/                    可版本控制的公开 YAML 配置
-docs/
-├── DEPLOYMENT.md          English deployment and operations guide
-└── DEPLOYMENT_ZH.md       简体中文部署、运维与排障指南
-scripts/                   安装与卸载脚本
-src/challenge_radar/       应用包：数据源、解析、合并、存储、ICS、通知
-tests/
-├── fixtures/              可重复的挑战定义样本
-├── unit/                  模块级测试
-└── integration/           管道级测试
-environment.yml            Conda 环境定义
-pyproject.toml             Python 包与开发依赖定义
+.github/workflows/     GitHub Actions 验证和镜像构建
+config/                纳入版本控制的共享 YAML 配置
+src/                   Rust 流水线、命令行、来源适配、存储、日历和通知
+tests/fixtures/        Apple 原始条件样本
+Cargo.toml             项目信息和依赖定义
+Cargo.lock             Rust 依赖锁文件
+Dockerfile             多阶段镜像构建
+compose.yaml           定时服务、只读配置、持久化状态和输出
+docs/                  部署指南和挑战参考资料
 ~~~
 
 ## 文档
 
 | 文档 | 内容 |
 | :--- | :--- |
-| [DEPLOYMENT.md](./docs/DEPLOYMENT.md) | English installation, systemd, Caddy, operations, upgrades, and troubleshooting |
-| [DEPLOYMENT_ZH.md](./docs/DEPLOYMENT_ZH.md) | Debian/Ubuntu 安装、systemd、Caddy、运维、升级与故障排查 |
+| [DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Docker Compose、FuyaoManager、Caddy、迁移和回滚（英文） |
+| [DEPLOYMENT_ZH.md](./docs/DEPLOYMENT_ZH.md) | Docker Compose、FuyaoManager、Caddy、迁移和回滚 |
 | [CHALLENGE_REFERENCE.md](./docs/CHALLENGE_REFERENCE.md) | Challenge coverage, rule interpretation, reference data, and known source differences |
 | [CHALLENGE_REFERENCE_ZH.md](./docs/CHALLENGE_REFERENCE_ZH.md) | 挑战名称、条件解析、补充资料与已知来源差异 |
 

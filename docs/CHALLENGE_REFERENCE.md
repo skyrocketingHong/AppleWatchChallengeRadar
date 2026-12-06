@@ -81,7 +81,7 @@ The next `update` reapplies names and parsing, rebuilding calendars when their d
 To apply local references immediately without network access, run this in the configured installation:
 
 ```bash
-challenge-radar generate
+docker compose -f compose.yaml exec radar challenge-radar generate
 ```
 
 The command reads the configured database, refreshes derived names and readable conditions, and rebuilds the enabled ICS feeds. The default configuration produces six calendars without network requests or notifications. If it fails, use the log to check the configuration directory, database path, and output permissions; keep the state directory intact. No extra cleanup is required. To restore previous wording, restore the corresponding code and configuration, then generate again.

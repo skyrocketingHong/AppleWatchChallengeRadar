@@ -14,10 +14,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-      - name: Install package and test dependencies
-        run: python -m pip install -e ".[dev]"
+      - name: Install Rust
+        run: rustup toolchain install 1.94.1 --profile minimal --component rustfmt
+      - name: Check formatting
+        run: cargo +1.94.1 fmt --all -- --check
       - name: Run tests
-        run: python -m pytest
+        run: cargo +1.94.1 test --locked --all-targets
+      - name: Validate Compose
+        run: RADAR_IMAGE=apple-watch-challenge-radar:ci docker compose config --quiet
+      - name: Build Docker image
+        run: docker build -t apple-watch-challenge-radar:ci .
+      - name: Check Docker entry point
+        run: docker run --rm apple-watch-challenge-radar:ci --version

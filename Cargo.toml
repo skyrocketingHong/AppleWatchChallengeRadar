@@ -1,0 +1,31 @@
+[package]
+name = "apple-watch-challenge-radar"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+license = "AGPL-3.0-only"
+description = "Monitor Apple Watch Limited Edition Challenges and publish ICS calendars and change notifications"
+repository = "https://github.com/skyrocketingHong/AppleWatchChallengeRadar"
+
+[[bin]]
+name = "challenge-radar"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+ctrlc = { version = "3", features = ["termination"] }
+hex = "0.4"
+log = "0.4"
+env_logger = "0.11"
+plist = "1"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+rusqlite = { version = "0.38", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+sha2 = "0.10"
+tempfile = "3"
+zip = { version = "4", default-features = false, features = ["deflate"] }

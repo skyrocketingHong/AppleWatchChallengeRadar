@@ -4,244 +4,70 @@
 
 # AppleWatchChallengeRadar Deployment Guide
 
-This guide deploys AppleWatchChallengeRadar on a Debian or Ubuntu server with systemd and Caddy. The service runs without a resident process: a systemd timer invokes <code>challenge-radar update</code> once per hour, then the process exits.
+## Prepare the host
 
-## 1. Layout and Operating Model
+Install Docker Engine and the Compose plugin. The scheduled worker contacts Apple MobileAsset and uses the host's existing Caddy server for any public feeds. The Radar container runs as UID and GID `10001` without publishing a port.
 
-~~~text
-/opt/apple-watch-challenge-radar/        Repository checkout
-├── config/                              YAML configuration
-├── src/                                 Python package
-├── environment.yml
-├── scripts/install.sh
-└── scripts/uninstall.sh
+| Purpose | Host path default | Container path |
+| :--- | :--- | :--- |
+| Configuration | `/opt/apple-watch-challenge-radar/config` | `/config` (read-only) |
+| SQLite, snapshots and asset cache | `/var/lib/apple-watch-challenge-radar` | `/data` |
+| Six ICS feeds | `/var/www/apple-watch-challenges` | `/output` |
 
-/var/lib/apple-watch-challenge-radar/    Persistent SQLite state
-/var/www/apple-watch-challenges/         Generated ICS files served by Caddy
-~~~
+Use the files in `config/` to initialize a new configuration directory. Use UID/GID `10001` to read the configuration and write the two persistent directories. Keep private configuration accessible to trusted users only. Caddy needs traversal permission on the output directory and read access to the generated ICS files.
 
-Configuration lookup order is:
+## Build and launch
 
-1. <code>$CHALLENGE_RADAR_CONFIG_DIR</code>
-2. <code>/opt/apple-watch-challenge-radar/config</code>
-3. <code>&lt;repository root&gt;/config</code>
-
-## 2. Prerequisites
-
-| Item | Requirement |
-| :--- | :--- |
-| Operating system | Debian or Ubuntu with systemd |
-| Python | 3.11, provided by Conda |
-| Conda | Miniconda or compatible Conda installation |
-| Network | Access to <code>https://mesu.apple.com</code> |
-| Web server | Optional Caddy instance for publishing ICS files |
-
-Use the account that owns the Conda installation as the service user. A separate system account often cannot access a user-local Conda environment.
-
-## 3. Recommended Installation
+Run the following from this repository. The image tag identifies the deployed revision. `CARGO_BUILD_JOBS=1` limits concurrent build jobs on smaller hosts. If the Docker host cannot build the image, build for its platform on another machine, then transfer the image with `docker save` and `docker load`.
 
 ~~~bash
-sudo mkdir -p /opt/apple-watch-challenge-radar
-sudo chown "$USER" /opt/apple-watch-challenge-radar
-git clone https://github.com/skyrocketingHong/AppleWatchChallengeRadar.git /opt/apple-watch-challenge-radar
-
-# Review notification settings before the first production run.
-sudoedit /opt/apple-watch-challenge-radar/config/config.yaml
-
-sudo /opt/apple-watch-challenge-radar/scripts/install.sh
+revision=$(git rev-parse HEAD)
+export RADAR_IMAGE="apple-watch-challenge-radar:$revision"
+docker build --build-arg CARGO_BUILD_JOBS=1 --label "org.opencontainers.image.revision=$revision" -t "$RADAR_IMAGE" .
+docker compose -f compose.yaml config --quiet
+docker compose -f compose.yaml up -d --wait
 ~~~
 
-The installer verifies Debian and Conda, creates or updates the <code>apple-watch-challenge-radar</code> environment, installs the package, creates the persistent and output directories, writes the systemd units, and bootstraps the database only when it has not already been initialized.
+`compose.yaml` only starts a locally available image. Set `RADAR_CONFIG_DIR`, `RADAR_STATE_DIR`, and `RADAR_OUTPUT_DIR` on the host to use other directories. Use absolute paths. Compose runs one service named `radar` in the `apple-watch-challenge-radar` project. Its local health check reads configuration and SQLite. Use `status` to verify a successful update from Apple separately.
 
-## 4. Manual Installation
+The worker starts an update on launch, then runs each hour at minute 17 with up to five minutes of jitter. The initial import creates the baseline without sending historical notifications. The shared state lock keeps scheduled and manual writes from running concurrently.
 
-### 4.1 Create the environment and install the package
+## Manage the service
+
+Use the AppleWatchChallengeRadar deployment entry in FuyaoManager with the Compose project and paths above. The Radar repository supplies the image and Compose file independently. The manager shows container status, recent logs and the six published ICS feeds. The SQLite database, asset cache, configuration and credentials stay on the host.
+
+For direct operation on the Docker host, select the same `RADAR_IMAGE` and directory variables used at launch:
 
 ~~~bash
-cd /opt/apple-watch-challenge-radar
-conda env create -f environment.yml
-conda env update -n apple-watch-challenge-radar -f environment.yml --prune
-conda run -n apple-watch-challenge-radar python -m pip install .
+docker compose -f compose.yaml ps
+docker compose -f compose.yaml logs --tail=100 radar
+docker compose -f compose.yaml exec radar challenge-radar status
+docker compose -f compose.yaml exec radar challenge-radar inspect-sources
+docker compose -f compose.yaml exec radar challenge-radar generate
 ~~~
 
-### 4.2 Create persistent directories
+Run `challenge-radar update` in the same way to trigger a fetch. If the state lock is held, use the logs to let the current update finish before retrying. To refresh configuration, replace the required YAML files and restart the service. `generate` rebuilds feeds offline after local names, rules or reference data change.
 
-~~~bash
-sudo mkdir -p /var/lib/apple-watch-challenge-radar /var/www/apple-watch-challenges
-sudo chown -R "$USER" /var/lib/apple-watch-challenge-radar /var/www/apple-watch-challenges
-~~~
+Notification keys such as the webhook URL, Bark device key, and ntfy topic belong in the private mounted configuration. For a native Linux run, the existing `RADAR_WEBHOOK_URL`, `RADAR_BARK_SERVER`, `RADAR_BARK_DEVICE_KEY`, `RADAR_NTFY_SERVER` and `RADAR_NTFY_TOPIC` overrides are accepted. Each also supports a `_FILE` suffix pointing to a private file whose content supplies the value.
 
-### 4.3 Configure the service
+## Keep Caddy subscription URLs
 
-Review <code>config/config.yaml</code>. In production, set:
-
-- <code>calendar.uidDomain</code> to your stable domain name. Do not change it casually after subscribers exist.
-- <code>notifications.*</code> only for providers you intend to use.
-- <code>paths.state</code> and <code>paths.output</code> only when you intentionally deviate from the documented layout.
-
-### 4.4 Bootstrap and verify
-
-~~~bash
-challenge-radar bootstrap
-challenge-radar status
-ls -la /var/www/apple-watch-challenges/
-~~~
-
-Bootstrap imports all currently available challenges and generates the feeds, but it records notification keys instead of sending alerts for historical data. A healthy first run reports <code>Bootstrap: complete</code> and successful Current and Legacy source states.
-
-## 5. systemd Units
-
-Find the executable path inside the Conda environment:
-
-~~~bash
-conda run -n apple-watch-challenge-radar python -c 'import sys; print(sys.prefix)'
-~~~
-
-Use the resulting environment prefix in <code>ExecStart</code>. Do not run <code>conda activate</code> from a systemd unit.
-
-Create <code>/etc/systemd/system/apple-watch-challenge-radar.service</code>:
-
-~~~ini
-[Unit]
-Description=Apple Watch Challenge Radar
-Documentation=https://github.com/skyrocketingHong/AppleWatchChallengeRadar
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-User=<service-user>
-Group=<service-group>
-WorkingDirectory=/opt/apple-watch-challenge-radar
-ExecStart=/actual/conda/env/bin/challenge-radar update
-NoNewPrivileges=true
-PrivateTmp=true
-ReadWritePaths=/var/lib/apple-watch-challenge-radar
-ReadWritePaths=/var/www/apple-watch-challenges
-~~~
-
-Create <code>/etc/systemd/system/apple-watch-challenge-radar.timer</code>:
-
-~~~ini
-[Unit]
-Description=Apple Watch Challenge Radar Hourly Check
-
-[Timer]
-OnCalendar=*-*-* *:17:00
-Persistent=true
-RandomizedDelaySec=300
-
-[Install]
-WantedBy=timers.target
-~~~
-
-Enable the timer:
-
-~~~bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now apple-watch-challenge-radar.timer
-~~~
-
-The timer runs at approximately minute 17 each hour with a random delay of up to five minutes.
-
-## 6. Notification Secrets
-
-Providers are configured in <code>notifications.providers</code>, but credentials belong in environment variables rather than YAML:
-
-| Environment variable | Overrides |
-| :--- | :--- |
-| <code>RADAR_WEBHOOK_URL</code> | <code>notifications.providers.webhook.url</code> |
-| <code>RADAR_BARK_SERVER</code> | <code>notifications.providers.bark.server</code> |
-| <code>RADAR_BARK_DEVICE_KEY</code> | <code>notifications.providers.bark.deviceKey</code> |
-| <code>RADAR_NTFY_SERVER</code> | <code>notifications.providers.ntfy.server</code> |
-| <code>RADAR_NTFY_TOPIC</code> | <code>notifications.providers.ntfy.topic</code> |
-
-For example, add an override with:
-
-~~~bash
-sudo systemctl edit apple-watch-challenge-radar.service
-~~~
-
-~~~ini
-[Service]
-Environment=RADAR_BARK_DEVICE_KEY=your-key
-Environment=RADAR_NTFY_TOPIC=watch-challenges
-~~~
-
-Environment values override YAML values. The provider still requires its <code>enabled</code> field to be true.
-
-## 7. Serve ICS Files with Caddy
-
-AppleWatchChallengeRadar writes static files and does not modify an existing Caddyfile. A minimal virtual host is:
+Preserve the current Caddy document root. To serve the files under `/calendar/` within an existing virtual host:
 
 ~~~caddyfile
-watch.example.com {
+handle_path /calendar/* {
     root * /var/www/apple-watch-challenges
+    header *.ics Content-Type "text/calendar; charset=utf-8"
     file_server
 }
 ~~~
 
-Typical subscription URLs:
+Check `all.ics`, `history.ics`, `upcoming.ics`, `global.ics`, `cn.ics` and `us.ics` at the existing subscription URLs.
 
-~~~text
-https://watch.example.com/all.ics
-https://watch.example.com/upcoming.ics
-https://watch.example.com/cn.ics
-https://watch.example.com/us.ics
-~~~
+## Migrate from the Python timer
 
-For a subpath, use <code>handle_path /calendar/*</code> and point it to the same output directory. Optionally set the ICS response type:
-
-~~~caddyfile
-header *.ics {
-    Content-Type "text/calendar; charset=utf-8"
-}
-~~~
-
-## 8. Operations
-
-| Task | Command |
-| :--- | :--- |
-| List timers | <code>systemctl list-timers apple-watch-challenge-radar.timer</code> |
-| Run one update | <code>sudo systemctl start apple-watch-challenge-radar.service</code> |
-| Inspect unit status | <code>systemctl status apple-watch-challenge-radar.service</code> |
-| Read recent logs | <code>journalctl -u apple-watch-challenge-radar.service -n 200</code> |
-| Follow logs | <code>journalctl -u apple-watch-challenge-radar.service -f</code> |
-| Regenerate feeds only | <code>challenge-radar generate</code> |
-| Inspect source catalogs | <code>challenge-radar inspect-sources</code> |
-
-## 9. Upgrade and Uninstall
-
-Upgrade without losing SQLite state:
-
-~~~bash
-cd /opt/apple-watch-challenge-radar
-sudo -u "$USER" git pull
-sudo ./scripts/install.sh
-~~~
-
-To remove the units while preserving the database and Conda environment:
-
-~~~bash
-sudo /opt/apple-watch-challenge-radar/scripts/uninstall.sh
-~~~
-
-Deleting <code>/var/lib/apple-watch-challenge-radar</code>, <code>/var/www/apple-watch-challenges</code>, or the Conda environment permanently removes data or deployment state. Do so only when a full removal is intended.
-
-## 10. Troubleshooting
-
-| Symptom | What to check |
-| :--- | :--- |
-| <code>Bootstrap: pending</code> | Run <code>challenge-radar bootstrap</code> once |
-| A source is <code>UNKNOWN</code> | Inspect journal logs; that source has not completed successfully yet |
-| Current source fetch failure | Check connectivity to MESU; the other source and existing data remain isolated |
-| Definition download or parse failure | The definition stays pending and is retried on the next run |
-| No notification | Check global and event switches, provider <code>enabled</code>, and injected environment variables |
-| ICS did not change after update | A no-op run intentionally avoids rewriting files; use <code>challenge-radar generate</code> to force regeneration |
-
-## 11. Security Boundaries
-
-- systemd enables <code>NoNewPrivileges=true</code> and <code>PrivateTmp=true</code>, with writes limited to the state and calendar output directories.
-- Notification credentials are injected at runtime and are never stored in the repository.
-- The two upstream sources are failure-isolated; a source failure does not deactivate known challenges.
-- Unknown Predicate values and fields are retained as raw or unparsed data instead of being guessed.
+1. Record the old service, timer, running release and ownership of the configuration, state and output roots. Prepare the Docker image and Compose file alongside the existing checkout.
+2. Stop `apple-watch-challenge-radar.timer` and wait for `apple-watch-challenge-radar.service` to exit. Back up the entire state directory (including SQLite sidecars if present), published output and configuration. Retain the old checkout, Python package, timer and service for rollback.
+3. Allow UID/GID `10001` to read configuration and own the persistent state and output directories. Preserve Caddy's access to the published files. Launch Compose using the existing state and output paths. The Rust worker uses `challenges.db`, keeps the historical calendar UIDs and notification keys, and applies its additional tables on startup.
+4. Confirm Compose health, a successful `status` update, and all six Caddy feeds. Disable the old timer after validation so an OS restart cannot start a second writer.
+5. To roll back, stop the Docker service before re-enabling the old timer. Restore the saved configuration and ownership. Restore the state and output snapshot together if the cutover's changes must be rolled back. Keep the prior image and the prior Compose configuration for Docker-to-Docker rollbacks.
