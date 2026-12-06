@@ -165,6 +165,7 @@ docs/                  Deployment guides and challenge references
 | :--- | :--- |
 | [DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Docker Compose, FuyaoManager, Caddy, migration and rollback |
 | [DEPLOYMENT_ZH.md](./docs/DEPLOYMENT_ZH.md) | 简体中文部署、运维、升级与故障排查指南 |
+| [CHANGELOG.md](./CHANGELOG.md) | Release history |
 | [CHALLENGE_REFERENCE.md](./docs/CHALLENGE_REFERENCE.md) | Challenge coverage, rule interpretation, reference data, and known source differences |
 | [CHALLENGE_REFERENCE_ZH.md](./docs/CHALLENGE_REFERENCE_ZH.md) | 挑战名称、条件解析、补充资料与已知来源差异 |
 

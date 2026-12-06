@@ -165,6 +165,7 @@ docs/                  部署指南和挑战参考资料
 | :--- | :--- |
 | [DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Docker Compose、FuyaoManager、Caddy、迁移和回滚（英文） |
 | [DEPLOYMENT_ZH.md](./docs/DEPLOYMENT_ZH.md) | Docker Compose、FuyaoManager、Caddy、迁移和回滚 |
+| [CHANGELOG_ZH.md](./CHANGELOG_ZH.md) | 版本更新记录 |
 | [CHALLENGE_REFERENCE.md](./docs/CHALLENGE_REFERENCE.md) | Challenge coverage, rule interpretation, reference data, and known source differences |
 | [CHALLENGE_REFERENCE_ZH.md](./docs/CHALLENGE_REFERENCE_ZH.md) | 挑战名称、条件解析、补充资料与已知来源差异 |
 
