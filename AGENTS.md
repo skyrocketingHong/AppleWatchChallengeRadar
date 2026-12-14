@@ -4,17 +4,9 @@
 - 新增的团队约定就近维护，避免重复。
 
 ## 版本号与升级规则
-
-- 先核对真实版本和改动归属。产品 `Y.M.P` 为年度标识、年内大版本、该大版本补丁，十进制无前导零。
-- 按项目阶段、成熟度、现有功能、累计未发布改动、实际代码与行为、架构、数据格式、兼容性、影响范围、风险及验证综合判定，不按行数、文件数、提交数或标签机械升级。
-- 新项目 Y 取目标公历年加一的简写（2026 用 27）。既有项目仅用户明确要求首段加一、年度升级或指定新标识才改，跨年、重构、拆仓、依赖或破坏性变更均不触发。指定版本照办，年度加一默认 M、P 归零，不按日期重算。
-- 需升 M 时先完成可审查工作，说明现版、拟版、项目与代码依据、变化及影响并提问。明确同意才 M 加一、P 归零，已指定升段或目标不重问。未获同意可继续授权开发和验证，保留版本，不转为补丁绕过。
-- 可交付小修（缺陷、局部界面或文案、小范围性能和稳定性改进）自主 P 加一，项目明定例外优先。低段递增不改高段，9 后为 10。
-- 每批按最高级别只升一次，编辑、提交、构建、测试和重试不单独计。仅开发文档、注释、格式、测试或规则变化且交付行为未改时不升。
-- 权威版本文件保留三段，通过既有命令和单一源同步清单、锁和派生文件。旧脚本或 CI 强制升级、按提交数派生时先说明并按授权调整，不能代替确认。
-- Build Number、Build Train、源码构建标识、versionCode、协议、API、词库、内容和依赖版本独立维护，不随产品升段重置或迁移。
-- 对外仅 P 为零可省末段（27.3.0 可展示为 27.3，27.3.1 须写全）。新更新日志、Release 名称和发布提交统一展示，标签数字对应正式版本，不批量改写已发布历史。
-- 交付说明“原版本 → 新版本”、升级类别、授权或自主判断依据及同步验证结果，未改明示。
+Verify baseline, batch & repo exceptions. Explicit target wins. Unpadded decimal Y.M.P. New Y=(target year+1)%100. Existing Y changes only by explicit annual/target request. Annual +1 resets M,P. Judge maturity, cumulative unreleased behavior, architecture/data compatibility, impact, risk & checks, never counts/labels.
+M: present reviewable changes, old/new, basis & impact. Ask unless preapproved. Only with approval M+1,P=0. Pending: continue authorized work without bump or patch substitution. Small deliverable fix: auto P+1. Highest bump once/batch, higher fields unchanged, 9→10. No bumps for builds, retries, commits or non-product changes.
+Sync manifests/locks via canonical tools. Flag conflicting automation, never bypass approval. Keep build counters/trains, versionCode, protocol/API, content and dependency versions independent. Align new release titles/commits/logs and tags. Display may omit only zero P. Preserve history. Report before/after or unchanged, authority/rationale & verification.
 
 ## 文档与发布
 
@@ -49,6 +41,4 @@
 - 日历说明和 README 保留 Apple 挑战素材版权及项目独立性声明；不得将本项目描述为经 Apple 授权、赞助或认可的服务。
 - 生产容器使用固定 Compose 项目 `apple-watch-challenge-radar` 和服务 `radar`，保留既有 SQLite、Caddy 输出根和六个 ICS 文件名。配置只读挂载。核对容器镜像标签、SQLite 状态和文件发布结果确认部署；从旧 timer 迁移时先停止旧写入，再启动容器。
 
-## 规则维护
-
-- 只记录可公开的项目约定，使用仓库相对路径和脱敏示例。个人设置、真实设备标识、凭据、内部地址及现场运维记录留在仓库外。提交前核对差异及引用文件，保留必要的验证与安全约束。
+Public-safe rules only: relative paths, sanitized examples. Keep personal settings, credentials, device IDs, internal endpoints and ops notes out. Check diff and references before commit. Preserve safety checks.
