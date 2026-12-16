@@ -1,17 +1,26 @@
-<p align="center">
-  English | <a href="CHALLENGE_REFERENCE_ZH.md">简体中文</a>
-</p>
+<p align="center">English · <a href="CHALLENGE_REFERENCE_ZH.md">简体中文</a></p>
 
 # Challenge References and Interpretation
 
-On October 10, 2026, 96 published challenge descriptions were matched to the 96 challenge definitions in the [Apple Current catalog](https://mesu.apple.com/assets/com_apple_MobileAsset_ActivityChallengeAssets/com_apple_MobileAsset_ActivityChallengeAssets.xml). This snapshot contains 20 challenge families and 35 distinct predicates. These counts describe the reviewed snapshot, not coverage of future challenges.
+On October 10, 2026, 96 published challenge descriptions were cross-checked against all 96 definitions in Apple's Current catalog (`com.apple.MobileAsset.ActivityChallengeAssets`). That snapshot covers 20 challenge families and 35 distinct predicates. These numbers describe the reviewed snapshot only, not future challenges.
 
-## Names and Identity
+## Data Sources
 
-`config/challenge-names.yaml` contains Chinese and English names. Exact identifiers take precedence, and family prefixes must end at an underscore boundary: `EARTH_DAY` does not match `EARTH_DAYLIGHT_2026`. Cross-source identity still depends on explicit entries in `challenge-aliases.yaml`.
+Runtime updates read two public Apple MobileAsset catalogs (configured as defaults, not a documented Apple API):
+
+| Source | Asset type | Catalog URL |
+| --- | --- | --- |
+| Legacy | `com.apple.MobileAsset.Activity.Achievements` | [Activity.Achievements catalog](https://mesu.apple.com/assets/com_apple_MobileAsset_Activity_Achievements/com_apple_MobileAsset_Activity_Achievements.xml) |
+| Current | `com.apple.MobileAsset.ActivityChallengeAssets` | [ActivityChallengeAssets catalog](https://mesu.apple.com/assets/com_apple_MobileAsset_ActivityChallengeAssets/com_apple_MobileAsset_ActivityChallengeAssets.xml) |
+
+Entries without a recognized challenge ID still show up in `inspect-sources`, and never cause stored records to be marked removed.
+
+## Challenge Names and Identity
+
+`config/challenge-names.yaml` maps challenge identifiers to Chinese and English titles. Exact IDs win over family prefixes, and a prefix only matches at an underscore boundary (`EARTH_DAY` will not match `EARTH_DAYLIGHT_2026`). Merging the same challenge across Current and Legacy relies strictly on explicit entries in `config/challenge-aliases.yaml`.
 
 | Identifier prefix | English name |
-| :--- | :--- |
+| --- | --- |
 | `NEW_YEAR` | Ring in the New Year Challenge |
 | `HEART_MONTH` | Heart Month Challenge |
 | `EARTH_DAY` | Earth Day Challenge |
@@ -33,62 +42,74 @@ On October 10, 2026, 96 published challenge descriptions were matched to the 96 
 | `MOTHERS_DAY_US` | Mother's Day Challenge |
 | `TURKEY_TROT` | Thanksgiving Day Challenge |
 
-## Completion Rules
+## Completion Rule Parsing
 
-| Apple field | Meaning of the Chinese description |
-| :--- | :--- |
-| `workout.duration`, `workout.kilometers` | Duration or distance of one workout; combined bounds apply to the same workout |
-| `workout.type` | Eligible workout types, resolved through `workout-types.yaml` |
-| `currentMovePercentage`, `currentExercisePercentage`, `currentStandPercentage` | Progress toward that day's ring goal; `1.0` means 100%, and `2.0` means 200% |
-| `currentMoveStreak`, `currentExerciseStreak`, `currentStreakForAllActivity` | Consecutive days closing the Move ring, Exercise ring, or all rings |
-| `todayExerciseValue` | Minutes accumulated toward that day's Exercise ring, rather than one workout's duration |
-| `todayStandValue` | Hours in which the daily Stand requirement was met; not continuous hours spent standing |
-| `todayMindfulMinutesValue` | Mindful minutes accumulated that day |
-| `dayOfWeekForToday == dayOfWeekForLastDayOfFitnessWeek` | Achievement on the last day of the fitness week, used by the 2017 New Year challenge |
+| Apple field | How it is described |
+| --- | --- |
+| `workout.duration`, `workout.kilometers` | Duration or distance of a single workout; when combined, both must be met in the same workout |
+| `workout.type` | Eligible workout types, mapped through `config/workout-types.yaml` |
+| `currentMovePercentage`, `currentExercisePercentage`, `currentStandPercentage` | Progress toward that day's ring goal (`1.0` = 100%, `2.0` = 200%) |
+| `currentMoveStreak`, `currentExerciseStreak`, `currentStreakForAllActivity` | Consecutive days closing the Move ring, Exercise ring, or all three rings |
+| `todayExerciseValue` | Total minutes credited to the Exercise ring that day (not a single workout's length) |
+| `todayStandValue` | Hours in which the Stand requirement was met that day (not continuous standing) |
+| `todayMindfulMinutesValue` | Total Mindful minutes logged that day |
+| `dayOfWeekForToday == dayOfWeekForLastDayOfFitnessWeek` | Completed on the last day of the fitness week (used by the 2017 New Year challenge) |
 
-The parser preserves AND, OR, and parentheses. If any branch cannot be described, the entire rule remains unparsed with its original text intact. When merging Current and Legacy, the readable condition and parse status must come from the same selected raw rule.
+The parser keeps full `AND`, `OR`, and parenthesized grouping. If any branch cannot be parsed, the whole rule stays marked unparsed and its original predicate text is kept as-is. When Current and Legacy are merged, the raw rule, readable wording, and parse status always come from the same winning source record.
 
-Workout IDs were checked against [Apple HealthKit's HKWorkoutActivityType](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype) and its SDK header. This update adds cycling, hiking, swimming, walking, and wheelchair walking. Unknown IDs remain explicitly labeled as unidentified.
+Workout type IDs were checked against [Apple HealthKit `HKWorkoutActivityType`](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype) and the SDK header, adding cycling, hiking, swimming, walking, and wheelchair walking. Unmapped IDs stay explicitly labeled as unknown.
 
-### Numeric Conversion
+### Threshold Display Rounding
 
-Only reviewed `>=` thresholds receive display values: 570, 1170, and 1770 seconds display as 10, 20, and 30 minutes; 4.98897 kilometers displays as 5 kilometers. Other values retain their precision, and strict `>` bounds do not use these substitutions. Thus 660 seconds displays as 11 minutes, 900 seconds as 15 minutes, and 1.609 kilometers remains 1.609 kilometers. Calendar entries retain the original predicate by default so the underlying threshold can be checked.
+Apple sometimes stores slightly lower thresholds in predicates so users who finish just under the advertised number still earn the award. Only reviewed `>=` values are rounded for display:
 
-## Additional Calendar Information
+- `570`, `1170`, and `1770` seconds display as 10, 20, and 30 minutes.
+- `4.98897` kilometers displays as 5 kilometers.
 
-`config/challenge-references.yaml` maps exact identifiers to listed sticker counts, a review date, and necessary participation notes. Unverified challenges receive no inferred information. This optional file may be absent in an older installation without preventing it from running.
+All other numbers keep their exact value, and strict `>` bounds are never rounded: `660` seconds displays as 11 minutes, `900` seconds as 15 minutes, and `1.609` kilometers stays `1.609` kilometers. Calendar descriptions include the raw predicate by default so you can verify the exact threshold.
 
-Calendar entries add Fitness app visibility dates, listed sticker counts, and participation notes. Availability dates, regions, Apple alert dates, and raw rules still come from Apple. References do not fill unknown regions or replace original definitions. The project stores factual challenge metadata and includes copyright and independence notices in calendar entries.
+## Supplementary Calendar Notes
 
-Sticker counts reflect the reference material reviewed at the recorded date, not the complete reward set. They may be lower than the count in an Apple announcement. For example, [Apple's Global Close Your Rings Day announcement](https://www.apple.com/newsroom/2025/04/get-active-with-apple-watch/) distinguishes the award, animated stickers, and animated badge; reference coverage may differ.
+`config/challenge-references.yaml` optionally adds listed sticker counts, review dates, and participation notes by exact challenge ID. Unverified challenges get no guessed metadata, and older setups without this file continue running normally.
 
-Earnable dates can differ from participation dates. The 2018 through 2020 Heart Month challenges require closing the Exercise ring every day from February 8 through 14, with the award earnable on February 14. The 2017 New Year challenge requires a complete Monday-to-Sunday week in January. Contextual notes explain these distinctions while the calendar dates retain Apple's definition.
+Calendar entries add Fitness app visibility dates, listed sticker counts, and participation notes, while availability dates, regions, alert dates, and raw rules always come from Apple. Reference entries never fill in unknown regions or override Apple definitions.
+
+- **Sticker counts**: Reflect what the checked source listed on the review date, not necessarily the complete reward set. For instance, [Apple's Global Close Your Rings Day announcement](https://www.apple.com/newsroom/2025/04/get-active-with-apple-watch/) separates the award, animated stickers, and animated badge, so third-party counts may be lower.
+- **Participation vs. earnable dates**: Some challenges span more days than the earnable window. The 2018–2020 Heart Month challenges require closing the Exercise ring every day from February 8 to 14, while the award is earned on February 14. The 2017 New Year challenge requires one full Monday–Sunday week in January. Notes explain these cases without altering Apple's calendar dates.
 
 ### Known Source Difference
 
-The reference description for World Mental Health Day 2026 specifies 10 minutes of meditation or a workout. At the review date, Apple's predicate was:
+Published descriptions for World Mental Health Day 2026 mention 10 minutes of meditation or a workout. On the review date, Apple's predicate was:
 
 ```text
 todayMindfulMinutesValue >= 10 OR workout.duration >= 300
 ```
 
-The program therefore describes at least 10 accumulated mindful minutes that day, or one workout lasting at least 5 minutes, and includes a note about the source difference. `note_predicate` binds this note to the reviewed rule; when Apple changes the predicate, the old note is no longer appended. Check the Fitness app's actual instructions when participating.
+The calendar description therefore reads "at least 10 accumulated mindful minutes that day, or one workout of at least 5 minutes" and flags the mismatch. Because the note is bound via `note_predicate`, it stops appearing automatically if Apple changes the rule. Always double-check the Fitness app prompt before participating.
 
-## Refreshing Existing Calendars
+## Applying Local Reference Changes
 
-The next `update` reapplies names and parsing, rebuilding calendars when their display content changes. These local changes do not send challenge-change notifications, alter UIDs or business SEQUENCE values, or redownload unchanged challenge assets.
+The next scheduled `update` automatically picks up changes to names, parsing, or reference notes and regenerates affected calendars—without sending change notifications, altering UIDs or `SEQUENCE`, or re-downloading unchanged assets.
 
-To apply local references immediately without network access, run this in the configured installation:
+To apply local changes right away without touching the network:
 
 ```bash
 docker compose -f compose.yaml exec radar challenge-radar generate
 ```
 
-The command reads the configured database, refreshes derived names and readable conditions, and rebuilds the enabled ICS feeds. The default configuration produces six calendars without network requests or notifications. If it fails, use the log to check the configuration directory, database path, and output permissions; keep the state directory intact. No extra cleanup is required. To restore previous wording, restore the corresponding code and configuration, then generate again.
+This reads SQLite, recalculates names and readable rules, and rewrites the enabled `.ics` files (all six by default) with no network calls or alerts. If it fails, check the logs for config path, database path, or output directory permissions—do not delete the state directory. To roll back wording changes, restore the prior code/config and run `generate` again.
 
-## Regression Evidence
+## Regression Fixtures
 
-`tests/fixtures/catalog_predicates.json` preserves the 96 identifiers, 35 original predicates, and individually reviewed expected descriptions. Offline unit tests cover names, complete conditions, reference mappings, and the known discrepancy. Integration tests cover refreshing an existing database, unchanged updates, and notification deduplication. Calendar-client rendering and actual Apple Watch award behavior require verification on the relevant devices.
+`tests/fixtures/catalog_predicates.json` stores all 96 challenge IDs, 35 raw predicates, and reviewed expected descriptions from the snapshot. Unit tests check name matching, full predicate parsing, reference binding, and the known mismatch offline; integration tests cover offline regeneration, no-op updates, and notification deduplication. Actual calendar-client rendering and Apple Watch awarding still need to be confirmed on real devices.
+
+## Research and Planning References
+
+| Category | Links |
+| --- | --- |
+| Apple platform and asset format | [The Apple Wiki: asset types](https://theapplewiki.com/wiki/List_of_asset_types), [The Apple Wiki: MobileAssets](https://theapplewiki.com/wiki/MobileAssets), [NewOSXBook: activityawardsd entitlements](https://newosxbook.com/ent.php?exec=activityawardsd), [Apple Developer: HKWorkoutActivityType](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype), [Apple Support: Activity ring goals](https://support.apple.com/guide/watch/adjust-your-activity-ring-goals-apd29b30023c/watchos) |
+| Official Apple announcements | [Apple Newsroom: Get active with Apple Watch (2025)](https://www.apple.com/newsroom/2025/04/get-active-with-apple-watch/), [Apple Newsroom: New Year (2026)](https://www.apple.com/newsroom/2026/01/stay-active-in-the-new-year-with-apple-watch/) |
+| Historical challenge archives | [9to5Mac: Yoga Day 2026](https://9to5mac.com/2026/06/16/this-sundays-apple-watch-activity-challenge-celebrates-international-day-of-yoga/), [9to5Mac: National Fitness Day 2026](https://9to5mac.com/2026/08/04/apple-watch-national-fitness-day-challenge-returns-this-weekend/), [MacRumors Activity Challenge guide](https://www.macrumors.com/guide/activity-challenge/), [Kyle Seth Gray's special-achievement archive](https://kylesethgray.com/a-list-of-apple-watch-special-achievements/), [Peter Wunder's achievements archive](https://projects.peterwunder.de/achievements/) |
 
 ## Copyright and Independence
 
