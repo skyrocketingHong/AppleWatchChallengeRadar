@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [27] - 2026-12-24
+
+- Adopt annual service versions while retaining feed URLs, event identities and calendar revision semantics.
+
 ## [0.2.0] - 2026-12-06
 
 ### Changed
